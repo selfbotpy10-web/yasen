@@ -904,8 +904,54 @@ async def send_join(uid, missing):
                IK(*rows))
 
 async def show_menu(uid):
-    await send(uid, "🌟 <b>به ربات سلف‌ساز خوش آمدید</b>\nاز دکمه‌های زیر استفاده کنید 👇",
-               main_kb(uid), photo=await ph_menu(uid))
+    import asyncio
+
+    welcome = """🤖 به ربات هوشمند Niro Self خوش آمدید!
+
+✨ نسل جدید ربات‌های همه‌کاره تلگرام با امکانات پیشرفته و مدیریت حرفه‌ای
+
+🛡️ مدیریت کامل گروه با پنل اختصاصی
+🔒 امنیت هوشمند، ضد اسپم، ضد تبچی و...
+
+⚙️ ده‌ها قابلیت اختصاصی و دستورات هوشمند
+⬇️ ذخیره تایمی، نگهبان چت و ذخیره رسانه‌ها و...
+
+🎮 بازی‌های آنلاین دونفره و گروهی
+
+🚀 همین حالا شروع کنید
+👇 از دکمه‌های زیر برای مدیریت گروه، فعال‌سازی سلف‌بات یا ورود به بازی‌های آنلاین استفاده کنید.
+
+Niro Self | با ما پشیمان نخواهید شد."""
+
+    msg = await send(uid, welcome[:4], photo=await ph_menu(uid))
+    if not msg or not msg.get("message_id"):
+        return
+
+    message_id = msg["message_id"]
+    is_photo = bool(msg.get("photo"))
+
+    for end_pos in range(8, len(welcome), 4):
+        try:
+            if is_photo:
+                await bot.call("editMessageCaption", chat_id=uid,
+                               message_id=message_id, caption=welcome[:end_pos])
+            else:
+                await bot.call("editMessageText", chat_id=uid,
+                               message_id=message_id, text=welcome[:end_pos],
+                               link_preview_options={"is_disabled": True})
+        except Exception as e:
+            log.warning("welcome animation: %s", e)
+            break
+        await asyncio.sleep(0.08)
+
+    if is_photo:
+        await bot.call("editMessageCaption", chat_id=uid, message_id=message_id,
+                       caption=welcome, reply_markup=main_kb(uid))
+    else:
+        await bot.call("editMessageText", chat_id=uid, message_id=message_id,
+                       text=welcome, reply_markup=main_kb(uid),
+                       link_preview_options={"is_disabled": True})
+
 
 def self_status(uid):
     s = SELFS.get(str(uid))
