@@ -134,6 +134,8 @@ for _k, _v in PANEL_DEFAULT.items():
 users_store = JStore("users.json", {})
 USERS = users_store.data
 selfs_store = JStore("selfs.json", {})
+orders_store = JStore("diamond_orders.json", {})
+ORDERS = orders_store.data
 SELFS = selfs_store.data
 
 def is_owner(u):
@@ -1051,9 +1053,13 @@ async def act_manage(uid):
                   [B("📖 راهنما", "u:s:help", "primary"), B("🗑 حذف سلف", "u:s:del", "danger")]))
 
 async def act_buy(uid):
-    await send(uid, CFG["buy_text"], IK([B("📤 ارسال رسید پرداخت", "u:rcpt", "success")],
-                                         *([[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else [])),
-               photo=await ph_menu(uid))
+    STEP[uid] = {"n": "buy_amount", "amount": ""}
+    return await send(uid, "💎 <b>خرید الماس</b>\\n\\nمبلغ را انتخاب کنید:\\n💰 مبلغ: <b>0</b>",
+        IK([B("1","u:bd:1"),B("2","u:bd:2"),B("3","u:bd:3")],
+           [B("4","u:bd:4"),B("5","u:bd:5"),B("6","u:bd:6")],
+           [B("7","u:bd:7"),B("8","u:bd:8"),B("9","u:bd:9")],
+           [B("⌫","u:bd:del","danger"),B("0","u:bd:0"),B("✅ تأیید","u:bd:ok","success")],
+           [B("❌ انصراف","u:bd:cancel","danger")]))
 
 async def act_help(uid):
     rows = [[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else []
@@ -1181,15 +1187,28 @@ async def on_step(uid, m, text, st):
         await send(uid, f"✅ {a} الماس منتقل شد.", main_kb(uid))
         return await safe_send(int(to), f"💎 {a} الماس از طرف <code>{uid}</code> دریافت کردید.")
     if n == "receipt":
+        amount = int(st.get("amount", 0))
+        if amount <= 0:
+            STEP.pop(uid, None)
+            return await send(uid, "❌ سفارش نامعتبر است.", main_kb(uid))
+        oid = str(now()) + str(uid) + str(len(ORDERS))
+        ORDERS[oid] = {"uid": uid, "amount": amount, "status": "pending"}
+        orders_store.mark()
         STEP.pop(uid, None)
-        for o in {*ENV_OWNERS, *CFG["owners"]}:
+        sent = 0
+        for admin in {*ENV_OWNERS, *CFG["owners"], *CFG["admins"]}:
             try:
-                await bot.call("copyMessage", chat_id=o, from_chat_id=uid, message_id=m["message_id"])
-                await send(o, f"🧾 رسید از <a href='tg://user?id={uid}'>{h(USERS[str(uid)].get('name', ''))}</a> (<code>{uid}</code>)",
-                           IK([B("✅ تایید و شارژ", f"a:rc:{uid}", "success"), B("❌ رد", f"a:rr:{uid}", "danger")]))
+                await bot.call("copyMessage", chat_id=admin, from_chat_id=uid, message_id=m["message_id"])
+                await send(admin, f"🧾 رسید خرید\\n👤 {h(USERS[str(uid)].get('name',''))}\\n🆔 <code>{uid}</code>\\n💎 <b>{amount:,}</b> الماس\\nسفارش: <code>{oid}</code>",
+                    IK([B("✅ تأیید",f"a:payok:{oid}","success"),B("❌ رد",f"a:payno:{oid}","danger")]))
+                sent += 1
             except Exception as e:
-                log.info("receipt fwd: %s", e)
-        return await send(uid, "✅ رسید ارسال شد؛ پس از بررسی الماس شارژ می‌شود.", main_kb(uid))
+                log.info("receipt: %s", e)
+        if not sent:
+            ORDERS[oid]["status"] = "delivery_failed"
+            orders_store.mark()
+            return await send(uid, "⚠️ رسید به ادمین نرسید؛ با پشتیبانی تماس بگیرید.", main_kb(uid))
+        return await send(uid, f"✅ رسید ثبت شد. مبلغ سفارش: <b>{amount:,}</b> الماس.", main_kb(uid))
     if is_admin(uid):
         return await admin_step(uid, m, text, st)
     STEP.pop(uid, None)
@@ -1212,6 +1231,34 @@ async def user_cb(cb, uid, parts):
     if act == "tr":
         STEP[uid] = {"n": "tr_id"}
         return await send(chat, "🆔 آیدی عددی گیرنده را بفرستید:")
+    if act == "bd":
+        st = STEP.get(uid)
+        if not st or st.get("n") != "buy_amount":
+            return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="صفحه منقضی شده", show_alert=True)
+        sub = parts[2] if len(parts) > 2 else ""
+        amount = st.get("amount", "")
+        if sub == "cancel":
+            STEP.pop(uid, None)
+            return await edit(cb, "❌ خرید لغو شد.", None)
+        if sub == "del":
+            amount = amount[:-1]
+        elif sub == "ok":
+            if not amount:
+                return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="مبلغ را وارد کنید", show_alert=True)
+            STEP[uid] = {"n": "receipt", "amount": int(amount)}
+            return await send(chat, CFG["buy_text"] + f"\\n\\n💎 مبلغ سفارش: <b>{int(amount):,}</b> الماس",
+                IK([B("📤 ارسال رسید پرداخت","u:rcpt","success")]),
+                photo=await ph_menu(uid))
+        elif sub.isdigit() and len(amount) < 7:
+            amount += sub
+        st["amount"] = amount
+        shown = f"{int(amount):,}" if amount else "0"
+        return await edit(cb, f"💎 <b>خرید الماس</b>\\n\\n💰 مبلغ: <b>{shown}</b>",
+            IK([B("1","u:bd:1"),B("2","u:bd:2"),B("3","u:bd:3")],
+               [B("4","u:bd:4"),B("5","u:bd:5"),B("6","u:bd:6")],
+               [B("7","u:bd:7"),B("8","u:bd:8"),B("9","u:bd:9")],
+               [B("⌫","u:bd:del","danger"),B("0","u:bd:0"),B("✅ تأیید","u:bd:ok","success")],
+               [B("❌ انصراف","u:bd:cancel","danger")]))
     if act == "buy":
         return await act_buy(uid)
     if act == "free":
@@ -1404,6 +1451,27 @@ async def admin_cb(cb, uid, parts):
     if act in owner_only and not is_owner(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="⛔ فقط مالک", show_alert=True)
     arg = parts[2] if len(parts) > 2 else ""
+    if act in ("payok", "payno"):
+        order = ORDERS.get(arg)
+        if not order or order.get("status") != "pending":
+            return await edit(cb, "⚠️ سفارش وجود ندارد یا قبلاً بررسی شده است.", None)
+        target, amount = str(order["uid"]), int(order["amount"])
+        if act == "payok":
+            if target not in USERS:
+                return await edit(cb, "❌ کاربر پیدا نشد؛ شارژ انجام نشد.", None)
+            USERS[target]["d"] += amount
+            users_store.mark()
+            order["status"] = "approved"
+            order["approved_by"] = uid
+            orders_store.mark()
+            await safe_send(int(target), f"✅ پرداخت تأیید شد؛ <b>{amount:,}</b> الماس شارژ شد.")
+            return await edit(cb, f"✅ سفارش تأیید و {amount:,} الماس شارژ شد.", None)
+        order["status"] = "rejected"
+        order["rejected_by"] = uid
+        orders_store.mark()
+        await safe_send(int(target), "❌ رسید شما رد شد؛ با پشتیبانی تماس بگیرید.")
+        return await edit(cb, "❌ سفارش رد شد؛ موجودی تغییر نکرد.", None)
+
     if act == "home":
         STEP.pop(uid, None)
         return await edit(cb, *adm_home())
