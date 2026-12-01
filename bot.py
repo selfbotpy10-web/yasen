@@ -8,7 +8,7 @@ NIRO SELF  |  single-file, Railway-ready
 ENV لازم:  BOT_TOKEN  API_ID  API_HASH
 ENV اختیاری: OWNERS  CHANNEL  SUPPORT  DATA_DIR  ENC_KEY  REPORT_CHAT  FONT_PATH
 """
-import os, sys, json, time, html, copy, asyncio, logging, random, re, secrets, signal
+import os, sys, json, time, html, copy, asyncio, logging, random, re, secrets, signal, subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -31,6 +31,7 @@ def env(k, d=""):
     return os.environ.get(k, d).strip()
 
 BOT_TOKEN = env("BOT_TOKEN")
+REP_CHILD_MODE = env("NIRO_REP_CHILD", "0") == "1"
 API_ID = int(env("API_ID") or 0)
 API_HASH = env("API_HASH")
 ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS"))}
@@ -848,7 +849,7 @@ async def panel_action(uid, inline_id, data):
 vault = Vault()
 rep_store = JStore("representatives.json", {})
 REPS = rep_store.data                 # token ciphertext only; never plaintext
-REP_RUN = {}                           # bot_id -> (BotAPI, task, token metadata)
+REP_RUN = {}                           # bot_id -> subprocess info (full isolated NIRO instance)
 STEP, TEMP, LOCKS = {}, {}, {}
 AUTH_ERRS = tuple(getattr(errors, n) for n in (
     "AuthKeyUnregistered", "UserDeactivated", "UserDeactivatedBan", "SessionRevoked", "SessionExpired",
@@ -863,8 +864,9 @@ def main_kb(uid):
             [B(M_ACC, style="primary"), B(M_MNG, style="primary")],
             [B(M_BUY, style="primary")],
             [B(M_HELP, style="primary"), B(M_FREE, style="primary")],
-            [B(M_GAMES, style="success"), B(M_GROUP, style="primary")],
-            [B(M_REP, style="success")]]
+            [B(M_GAMES, style="success"), B(M_GROUP, style="primary")]]
+    if not REP_CHILD_MODE:
+        rows.append([B(M_REP, style="success")])
     if is_admin(uid):
         rows.append([B(M_ADM, style="danger")])
     return RK(*rows)
@@ -1054,6 +1056,8 @@ def rep_token_decrypt(owner, bot_id, blob):
     return vault.aes.decrypt(raw[:12], raw[12:], aad).decode()
 
 async def act_rep(uid):
+    if REP_CHILD_MODE:
+        return await send(uid, "⛔ دریافت نمایندگی در ربات‌های نمایندگی غیرفعال است.", main_kb(uid))
     owned = [r for r in REPS.values() if int(r.get("owner", 0)) == uid]
     if owned:
         rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}", f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
@@ -1066,6 +1070,8 @@ async def act_rep(uid):
     await send(uid, f"🤖 <b>نمایندگی ربات</b>\n\nهزینه: <b>{REP_PRICE:,} الماس</b>\nپس از تأیید توکن، هزینه کسر و ربات شما روی سرور اجرا می‌شود.\n\nتوکن را از BotFather بگیرید و ارسال کنید. <b>توکن را به هیچ شخص دیگری ندهید.</b>", IK([B("✅ شروع ساخت ربات", "u:rep:new", "success")], [B("🔙 بازگشت", "u:back", "danger")]))
 
 async def rep_begin(uid):
+    if REP_CHILD_MODE:
+        return await send(uid, "⛔ ساخت نمایندگی از این ربات غیرفعال است.", main_kb(uid))
     if dia(uid) < REP_PRICE:
         return await act_rep(uid)
     STEP[uid] = {"n": "rep_token"}
@@ -1109,7 +1115,8 @@ async def rep_panel(uid, bid):
     r = REPS.get(str(bid))
     if not r or int(r.get("owner", 0)) != uid:
         return await safe_send(uid, "⛔ این ربات متعلق به شما نیست.")
-    running = str(bid) in REP_RUN
+    item = REP_RUN.get(str(bid))
+    running = bool(item and item.get("process") and item["process"].poll() is None)
     kb = IK([B("⏹ توقف" if running else "▶️ اجرا", f"rep:{'stop' if running else 'start'}:{bid}", "danger" if running else "success")],
             [B("🗑 حذف از سیستم", f"rep:confirmdel:{bid}", "danger")],
             [B("🔙 بازگشت", "u:rep:list", "primary")])
@@ -1252,6 +1259,8 @@ async def user_cb(cb, uid, parts):
     msg = cb["message"]
     chat = msg["chat"]["id"]
     if act == "rep" and len(parts) > 2:
+        if REP_CHILD_MODE:
+            return await send(chat, "⛔ این قابلیت در ربات نمایندگی غیرفعال است.", main_kb(uid))
         sub = parts[2]
         if sub == "new": return await rep_begin(uid)
         if sub == "list": return await act_rep(uid)
@@ -2315,22 +2324,58 @@ async def rep_poll(bid, api, owner):
             await asyncio.sleep(4)
 
 async def start_rep(bid):
+    """Launch the representative as a full isolated copy of this NIRO bot."""
     bid = str(bid)
-    if bid in REP_RUN: return
+    if bid in REP_RUN:
+        proc = REP_RUN[bid].get("process")
+        if proc and proc.poll() is None:
+            return
+        REP_RUN.pop(bid, None)
     rec = REPS[bid]
     token = rep_token_decrypt(rec["owner"], bid, rec["enc"])
-    api = BotAPI(token)
-    await api.call("getMe")
-    task = asyncio.create_task(rep_poll(bid, api, rec["owner"]))
-    REP_RUN[bid] = {"api": api, "task": task}
+    child_data = DATA / "representatives" / bid
+    child_data.mkdir(parents=True, exist_ok=True)
+    log_path = DATA / "representative_logs"
+    log_path.mkdir(parents=True, exist_ok=True)
+    log_file = open(log_path / f"{bid}.log", "a", encoding="utf-8")
+    child_env = os.environ.copy()
+    child_env.update({
+        "BOT_TOKEN": token,
+        "OWNERS": str(rec["owner"]),
+        "DATA_DIR": str(child_data),
+        "NIRO_REP_CHILD": "1",
+        "CHANNEL": CHANNEL,
+        "SUPPORT": SUPPORT,
+        "GAME_GROUP_LINK": GAME_GROUP_LINK,
+    })
+    # Keep the same encryption key if configured by Railway; otherwise each instance
+    # creates and retains its own key inside its own persistent data directory.
+    proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve())],
+                            env=child_env, cwd=str(Path(__file__).resolve().parent),
+                            stdout=log_file, stderr=subprocess.STDOUT)
+    REP_RUN[bid] = {"process": proc, "log": log_file}
+    await asyncio.sleep(1.2)
+    if proc.poll() is not None:
+        log_file.close()
+        REP_RUN.pop(bid, None)
+        raise RuntimeError(f"نمایندگی با کد {proc.returncode} متوقف شد؛ گزارش در {log_path / (bid + '.log')} است")
 
 async def stop_rep(bid):
     item = REP_RUN.pop(str(bid), None)
-    if item:
-        item["task"].cancel()
-        try: await item["task"]
-        except asyncio.CancelledError: pass
-        if item["api"].sess: await item["api"].sess.close()
+    if not item:
+        return
+    proc = item.get("process")
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            await asyncio.wait_for(asyncio.to_thread(proc.wait), timeout=8)
+        except asyncio.TimeoutError:
+            proc.kill()
+            await asyncio.to_thread(proc.wait)
+    f = item.get("log")
+    if f:
+        try: f.close()
+        except Exception: pass
 
 async def resume_reps():
     for bid, rec in list(REPS.items()):
