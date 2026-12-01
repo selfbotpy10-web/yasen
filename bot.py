@@ -1035,7 +1035,7 @@ async def act_games(uid):
         rows.append([B("🎲 ورود به گروه و بازی شرطی", url=GAME_GROUP_LINK, style="success")])
     rows.append([B("📋 قوانین بازی", "u:games:rules", "primary")])
     rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
-    await send(uid, "🎮 <b>بخش بازی‌های NIRO</b>\n\nبازی‌های شرطی در گروه انجام می‌شود. برای شرکت، وارد گروه شوید و دستور بازی را طبق قوانین گروه بفرستید.", IK(*rows), photo=await ph_menu(uid))
+    await send(uid, "🎮 <b>بخش بازی‌های NIRO</b>\n\nدر گروه رسمی می‌توانید بازی شرطی و مینی‌گیم‌های تاس، سنگ‌کاغذقیچی، حدس عدد و دوز را انجام دهید. دستورها: تاس 20، سنگ 20، حدس 20، دوز 20 و بازی‌ها برای دیدن قوانین.", IK(*rows), photo=await ph_menu(uid))
 
 async def act_group(uid):
     if not GAME_GROUP_LINK:
@@ -1777,6 +1777,8 @@ async def panel_fid(uid):
 # ============================ Group: bets & transfers ===========
 HEADER = "◈ ━━━ NIRO SELF ━━━ ◈"
 BETS, ECON_LOCK = {}, asyncio.Lock()
+MINI_STORE = JStore("mini_games.json", {})
+MINI_GAMES = MINI_STORE.data
 BET_TTL = 600
 FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩"
 DIGIT_MAP = str.maketrans(FA_DIGITS, "0123456789" * 2)
@@ -2035,6 +2037,166 @@ async def edit_game(msg, text, kb=None):
     except TgError as e:
         log.info("edit game: %s", e)
 
+def games_help_text():
+    return (f"{HEADER}\n🎮 <b>مینی‌گیم‌های NIRO</b>\n{HEADER}\n"
+            "برای شروع در گروه بنویسید: <code>تاس 20</code>، <code>سنگ 20</code>، <code>حدس 20</code> یا <code>دوز 20</code>\n"
+            "🎲 تاس: بالاتر از ربات ببرید\n✊ سنگ‌کاغذقیچی: برنده ۲ برابرِ شرط (با کارمزد)\n🔢 حدس: عدد ۱ تا ۶؛ جایزه ۵ برابر در صورت درست\n⭕ دوز: مقابل ربات بازی کنید؛ برد ۲ برابر، مساوی بازپرداخت\n"
+            f"شرط هنگام شروع کسر می‌شود؛ اگر بازی خطا کند، مبلغ بازگردانده می‌شود.\n{HEADER}")
+
+async def mini_start(chat, frm, kind, stake, mid):
+    uid = frm['id']
+    if stake < 1 or stake > 1_000_000:
+        return await gsend(chat, "❌ مبلغ شرط باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ الماس باشد.", reply_to=mid)
+    if dia(uid) < stake:
+        return await gsend(chat, f"❌ موجودی کافی نیست؛ موجودی شما {dia(uid):,} الماس است.", reply_to=mid)
+    gid = secrets.token_hex(3)
+    MINI_GAMES[gid] = {'uid':uid,'chat':chat,'stake':stake,'kind':kind,'created':now(),'status':'ready','board':['']*9}
+    MINI_STORE.mark()
+    labels={'dice':'🎲 تاس','rps':'✊ سنگ‌کاغذقیچی','guess':'🔢 حدس عدد','ttt':'⭕ دوز'}
+    avatar=await game_avatar(uid)
+    card_path=IMG / f'mini_game_{gid}.png'
+    game_card(card_path, labels[kind], players=[{'name':frm.get('first_name','کاربر'),'uid':uid,'avatar':avatar,'role':'بازیکن','ring':(245,185,55)}, {'name':'NIRO BOT','uid':'BOT','avatar':None,'role':'حریف','ring':(80,185,255)}], center={'label':'مبلغ شرط','amount':stake,'sub':'مینی‌گیم'}, footer='NIRO SELF • MINI GAME')
+    caption=f"{HEADER}\n🎮 <b>{labels[kind]}</b>\n👤 بازیکن: {h(frm.get('first_name','کاربر'))}\n💎 شرط: <b>{stake:,}</b> الماس\nبرای شروع دکمه را بزنید.\n{HEADER}"
+    sent=await gsend_photo(chat,card_path,caption,IK([B('▶️ شروع بازی',f'g:m:{gid}:{uid}:start','success'), B('✕ لغو',f'g:m:{gid}:{uid}:cancel','danger')]),reply_to=mid)
+    MINI_GAMES[gid]['message_id']=sent['message_id']; MINI_STORE.mark()
+
+async def mini_edit(chat,mid,text,kb=None):
+    # Mini-game cards are photos, so update their captions rather than text.
+    try:
+        await bot.call('editMessageCaption',chat_id=chat,message_id=mid,caption=text,parse_mode='HTML',reply_markup=kb)
+    except TgError:
+        await bot.call('editMessageText',chat_id=chat,message_id=mid,text=text,parse_mode='HTML',reply_markup=kb)
+
+async def mini_finish(gid, outcome, detail=''):
+    g=MINI_GAMES.get(gid)
+    if not g: return
+    async with ECON_LOCK:
+        if g.get('status')!='playing': return
+        uid, stake, chat = g['uid'], g['stake'], g['chat']
+        fee_pct = int(CFG.get('bet_fee',0))
+        if outcome=='win':
+            gross=stake* (5 if g['kind']=='guess' else 2)
+            fee=gross*fee_pct//100
+            add_dia(uid,gross-fee)
+            result=f'🏆 برد! پرداخت {gross-fee:,} الماس (کارمزد {fee:,})'
+        elif outcome=='draw':
+            add_dia(uid,stake)
+            result=f'🤝 مساوی؛ {stake:,} الماس بازگشت شد.'
+        else:
+            result=f'💔 باخت؛ شرط {stake:,} الماس از دست رفت.'
+        g['status']='done'; MINI_STORE.mark()
+    await gsend(chat, f"{HEADER}\n🎮 <b>نتیجه بازی</b>\n{h(detail)}\n{result}\n💰 موجودی فعلی: {dia(uid):,} الماس\n{HEADER}", reply_to=g.get('message_id'))
+    MINI_GAMES.pop(gid,None); MINI_STORE.mark()
+
+async def mini_callback(cb, parts):
+    gid=parts[2]; uid=cb['from']['id']; action=parts[4] if len(parts)>4 else ''
+    g=MINI_GAMES.get(gid); msg=cb.get('message')
+    async def answer(t='', alert=False):
+        await bot.call('answerCallbackQuery', callback_query_id=cb['id'], text=t or None, show_alert=alert)
+    if not g or g['uid']!=uid: return await answer('این بازی برای شما نیست یا پایان یافته.',True)
+    if now()-int(g.get('created',now()))>1800:
+        if g.get('status')=='playing': add_dia(uid,g['stake'])
+        MINI_GAMES.pop(gid,None); MINI_STORE.mark()
+        return await answer('بازی منقضی شد؛ شرط به حساب شما برگشت.',True)
+    if g['status']=='ready':
+        if action=='cancel': MINI_GAMES.pop(gid,None); MINI_STORE.mark(); return await answer('لغو شد')
+        if action!='start': return await answer('نامعتبر',True)
+        async with ECON_LOCK:
+            if g['status']!='ready': return await answer('این بازی قبلاً شروع شده است.',True)
+            if dia(uid)<g['stake']: MINI_GAMES.pop(gid,None); MINI_STORE.mark(); return await answer('الماس کافی نیست',True)
+            add_dia(uid,-g['stake'])
+            g['status']='playing'; g['message_id']=msg['message_id']; MINI_STORE.mark()
+        if g['kind']=='rps':
+            await mini_edit(g['chat'],msg['message_id'],text=f"{HEADER}\n✊ انتخاب کن\nشرط: {g['stake']:,} الماس\n{HEADER}",kb=IK([B('✊ سنگ',f'g:m:{gid}:{uid}:r:rock'),B('📄 کاغذ',f'g:m:{gid}:{uid}:r:paper'),B('✂️ قیچی',f'g:m:{gid}:{uid}:r:scissors')]))
+        elif g['kind']=='guess':
+            await mini_edit(g['chat'],msg['message_id'],text=f"{HEADER}\n🔢 عدد ۱ تا ۶ را حدس بزن؛ جایزه ۵ برابر!\n{HEADER}",kb=IK([B(str(n),f'g:m:{gid}:{uid}:n:{n}') for n in range(1,7)]))
+        elif g['kind']=='dice':
+            await mini_edit(g['chat'],msg['message_id'],text=f"{HEADER}\n🎲 دکمه پرتاب را بزن. اگر عدد تو از ربات بیشتر شود برنده‌ای؛ مساوی بازپرداخت.\n{HEADER}",kb=IK([B('🎲 پرتاب تاس',f'g:m:{gid}:{uid}:roll')]))
+        else:
+            await mini_ttt_render(gid, msg['chat']['id'], msg['message_id'])
+        return await answer('شرط کسر شد؛ بازی شروع شد')
+    if g['status']!='playing': return await answer('این بازی پایان یافته',True)
+    kind=g['kind']
+    if kind=='rps' and action=='r':
+        choice=parts[5] if len(parts)>5 else ''
+        bot_choice=random.choice(['rock','paper','scissors']); wins={'rock':'scissors','paper':'rock','scissors':'paper'}
+        labels={'rock':'سنگ','paper':'کاغذ','scissors':'قیچی'}
+        if choice==bot_choice: outcome='draw'
+        elif wins[choice]==bot_choice: outcome='win'
+        else: outcome='lose'
+        await answer('نتیجه آماده شد')
+        return await mini_finish(gid,outcome,f"انتخاب شما: {labels[choice]} | ربات: {labels[bot_choice]}")
+    if kind=='guess' and action=='n':
+        n=int(parts[5]); target=random.randint(1,6); await answer('حدس ثبت شد')
+        return await mini_finish(gid,'win' if n==target else 'lose',f'حدس شما {n}؛ عدد ربات {target}')
+    if kind=='dice' and action=='roll':
+        # use Telegram dice result for player's animation; opponent score is random
+        try:
+            sent=await bot.call('sendDice',chat_id=g['chat'],emoji='🎲',reply_to_message_id=g['message_id'])
+            player=int(sent.get('dice',{}).get('value',random.randint(1,6)))
+        except Exception: player=random.randint(1,6)
+        rival=random.randint(1,6); outcome='win' if player>rival else ('draw' if player==rival else 'lose')
+        await answer('تاس انداخته شد')
+        return await mini_finish(gid,outcome,f'عدد شما {player} | عدد ربات {rival}')
+    if kind=='ttt' and action=='cell':
+        idx=int(parts[5]); board=g['board']
+        async with ECON_LOCK:
+            if g.get('status')!='playing': return await answer('بازی پایان یافته است.',True)
+            if idx<0 or idx>8 or board[idx]: return await answer('خانه پر است',True)
+            board[idx]='X'; MINI_STORE.mark(); outcome=ttt_winner(board)
+            if not outcome:
+                avail=[i for i,v in enumerate(board) if not v]
+                if avail: board[ttt_ai(board)]='O'; MINI_STORE.mark()
+                outcome=ttt_winner(board)
+        if outcome=='X': await answer('حرکت ثبت شد'); return await mini_finish(gid,'win','دوز: شما بردید')
+        if outcome=='O': await answer('ربات حرکت کرد'); return await mini_finish(gid,'lose','دوز: ربات برد')
+        if outcome=='draw': await answer('مساوی شد'); return await mini_finish(gid,'draw','دوز مساوی شد')
+        await answer('حرکت شما ثبت شد')
+        return await mini_ttt_render(gid,msg['chat']['id'],msg['message_id'])
+    return await answer('دستور نامعتبر',True)
+
+
+def ttt_winner(board):
+    lines=((0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6))
+    for a,b,c in lines:
+        if board[a] and board[a]==board[b]==board[c]: return board[a]
+    if all(board): return 'draw'
+    return None
+
+def ttt_ai(board):
+    # Win immediately if possible, otherwise block the player's immediate win.
+    for mark in ('O','X'):
+        for i,v in enumerate(board):
+            if not v:
+                test=board.copy(); test[i]=mark
+                if ttt_winner(test)==mark: return i
+    if not board[4]: return 4
+    corners=[i for i in (0,2,6,8) if not board[i]]
+    if corners: return random.choice(corners)
+    return random.choice([i for i,v in enumerate(board) if not v])
+
+async def mini_ttt_render(gid,chat,mid):
+    g=MINI_GAMES[gid]; board=g['board']; symbols={'':'▫️','X':'❌','O':'⭕'}
+    kb=[]
+    for row in range(3): kb.append([B(symbols[board[i]],f'g:m:{gid}:{g["uid"]}:cell:{i}') for i in range(row*3,row*3+3)])
+    await mini_edit(chat,mid,f"{HEADER}\n⭕ دوز | شما ❌ ، ربات ⭕\nشرط: {g['stake']:,} الماس\n{HEADER}",kb=IK(*kb))
+
+async def mini_expiry_loop():
+    while True:
+        await asyncio.sleep(60)
+        expired=[]
+        async with ECON_LOCK:
+            for gid,g in list(MINI_GAMES.items()):
+                if now()-int(g.get('created',now()))>1800:
+                    if g.get('status')=='playing':
+                        add_dia(g['uid'],g['stake'])
+                        expired.append((g['chat'],g.get('message_id'),g['stake']))
+                    MINI_GAMES.pop(gid,None)
+            if expired: MINI_STORE.mark()
+        for chat,mid,stake in expired:
+            try: await gsend(chat,f"⌛ بازی به دلیل عدم فعالیت لغو شد؛ {stake:,} الماس به حساب بازیکن برگشت.",reply_to=mid)
+            except Exception: log.exception('mini-game timeout notice failed')
+
 async def start_bet(chat, frm, amt, mid):
     uid = frm["id"]
     name = h(frm.get("first_name", "") or "کاربر")
@@ -2075,13 +2237,19 @@ async def on_group(m):
     text = norm(m.get("text"))
     if not text:
         return
-    is_cmd = text in ("موجودی", "💰") or re.fullmatch(r"(بازی|انتقال)\s+\d{1,7}", text)
+    is_cmd = text in ("موجودی", "💰", "بازی‌ها", "مینی‌گیم‌ها") or re.fullmatch(r"(بازی|انتقال|تاس|سنگ|حدس|دوز)\s+\d{1,7}", text)
     if not is_cmd:
         return
     u, _ = ensure_user(frm)
     if u["ban"]:
         return
     uid, chat, mid = frm["id"], m["chat"]["id"], m["message_id"]
+    if text in ("بازی‌ها", "مینی‌گیم‌ها"):
+        return await gsend(chat, games_help_text(), reply_to=mid)
+    mm = re.fullmatch(r"(تاس|سنگ|حدس|دوز)\s+(\d{1,7})", text)
+    if mm:
+        kind={"تاس":"dice","سنگ":"rps","حدس":"guess","دوز":"ttt"}[mm.group(1)]
+        return await mini_start(chat, frm, kind, int(mm.group(2)), mid)
     if text in ("موجودی", "💰"):
         return await send_balance_card(chat, uid, frm.get("first_name","کاربر"), reply_to=mid)
     mm = re.fullmatch(r"بازی\s+(\d{1,7})", text)
@@ -2092,6 +2260,7 @@ async def on_group(m):
         return await transfer(chat, frm, m["reply_to_message"].get("from") or {}, int(mm.group(1)), mid)
 
 async def game_cb(cb, parts):
+    if len(parts)>1 and parts[1]=="m": return await mini_callback(cb, parts)
     act, uid = parts[1], cb["from"]["id"]
     msg = cb["message"]
 
@@ -2469,6 +2638,7 @@ async def main():
 
     asyncio.create_task(flusher())
     asyncio.create_task(expiry_loop())
+    asyncio.create_task(mini_expiry_loop())
     asyncio.create_task(resume_selfs())
     asyncio.create_task(resume_reps())
     task = asyncio.create_task(poll())
