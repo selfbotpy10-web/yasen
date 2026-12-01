@@ -948,11 +948,13 @@ Niro Self | با ما پشیمان نخواهید شد."""
 
     if is_photo:
         await bot.call("editMessageCaption", chat_id=uid, message_id=message_id,
-                       caption=welcome, reply_markup=main_kb(uid))
+                       caption=welcome)
     else:
         await bot.call("editMessageText", chat_id=uid, message_id=message_id,
-                       text=welcome, reply_markup=main_kb(uid),
+                       text=welcome,
                        link_preview_options={"is_disabled": True})
+
+    await send(uid, "👇 از منوی زیر انتخاب کنید:", main_kb(uid))
 
 
 def self_status(uid):
