@@ -1,0 +1,7 @@
+aiohttp>=3.9
+Pillow>=10.0
+cryptography>=41.0
+Pyrogram>=2.0.106
+TgCrypto>=1.2.5
+arabic-reshaper>=3.0.0
+python-bidi>=0.4.2
