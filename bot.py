@@ -133,6 +133,10 @@ for _k, _v in PANEL_DEFAULT.items():
     CFG["panel"].setdefault(_k, copy.deepcopy(_v))
     if _k not in CFG["panel_order"]:
         CFG["panel_order"].append(_k)
+if REP_CHILD_MODE:
+    CFG["force_join"] = bool(env("REP_FORCE_JOIN", "1") == "1" and CHANNEL)
+    CFG["force_chans"] = [CHANNEL] if CHANNEL else []
+    cfg_store.mark()
 users_store = JStore("users.json", {})
 USERS = users_store.data
 selfs_store = JStore("selfs.json", {})
@@ -1120,7 +1124,7 @@ async def rep_panel(uid, bid):
     kb = IK([B("⏹ توقف" if running else "▶️ اجرا", f"rep:{'stop' if running else 'start'}:{bid}", "danger" if running else "success")],
             [B("🗑 حذف از سیستم", f"rep:confirmdel:{bid}", "danger")],
             [B("🔙 بازگشت", "u:rep:list", "primary")])
-    await safe_send(uid, f"🤖 <b>@{h(r.get('username',''))}</b>\n🆔 <code>{bid}</code>\nوضعیت: {'فعال 🟢' if running else 'خاموش 🔴'}\nتوکن ذخیره‌شده: رمزنگاری AES-256-GCM", kb)
+    await safe_send(uid, f"🤖 <b>@{h(r.get('display_username') or r.get('username',''))}</b>\n🆔 <code>{bid}</code>\nوضعیت: {'فعال 🟢' if running else 'خاموش 🔴'}\nتوکن ذخیره‌شده: رمزنگاری AES-256-GCM", kb)
 
 # کلیدهای منو با restyle ذخیره می‌شوند، چون متن دکمه‌ها هم همان‌طور ارسال می‌شود
 MENU_ACTIONS = {restyle(k): v for k, v in {
@@ -1355,7 +1359,7 @@ def adm_home():
         [B("📢 کانال‌های جوین اجباری", "a:fc", "primary")],
         [B("🎛 مدیریت دکمه‌های پنل", "a:pb", "primary")],
         [B("💎 الماس", "a:dm", "primary"), B("🚫 بن / آنبن", "a:ban", "primary")],
-        [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary")],
+        [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary"), B("🤖 مدیریت نمایندگی‌ها", "a:reps:0", "success")],
         [B("⚙️ تنظیمات", "a:st", "primary"), B("👥 ادمین‌ها", "a:ad", "primary")],
         [B("🔐 امنیت", "a:sec", "primary")],
         [B("❌ بستن", "a:close", "danger")])
@@ -1466,12 +1470,66 @@ def ad_page():
         [B("➕ ادمین", "a:ada", "success"), B("➖ ادمین", "a:add", "danger")],
         [B("➕ مالک", "a:owa", "success"), B("➖ مالک", "a:owd", "danger")], BACK)
 
+def reps_admin_page(page=0):
+    items = sorted(REPS.items(), key=lambda x: x[1].get("created", 0), reverse=True)
+    chunk = items[page * 8:(page + 1) * 8]
+    rows = [[B(f"{'🟢' if r.get('running') else '🔴'} @{r.get('display_username') or r.get('username','bot')} | {bid}", f"a:repd:{bid}", "primary")] for bid, r in chunk]
+    nav = []
+    if page > 0: nav.append(B("⬅️", f"a:reps:{page-1}", "primary"))
+    if (page+1)*8 < len(items): nav.append(B("➡️", f"a:reps:{page+1}", "primary"))
+    return f"🤖 <b>مدیریت نمایندگی‌ها</b> ({len(items)})\nیک نمایندگی را انتخاب کنید:", IK(*rows, nav, BACK)
+
+def rep_admin_detail(bid):
+    r = REPS.get(str(bid), {})
+    if not r: return "نمایندگی پیدا نشد", IK(BACK)
+    ch = r.get("force_channel", "") or "خاموش"
+    grp = r.get("game_group", "") or "تنظیم نشده"
+    owner = r.get("owner", "")
+    label = r.get("display_username", "") or r.get("username", "")
+    enabled = bool(r.get("enabled", True))
+    return (f"🤖 <b>تنظیمات نمایندگی @{h(label)}</b>\n🆔 Bot ID: <code>{bid}</code>\n👤 آیدی مدیر: <code>{owner}</code>\n"
+            f"🏷 یوزرنیم/نام نمایشی: @{h(label)}\n👥 لینک گروه شرط‌بندی: {h(grp)}\n🆔 آیدی گروه: <code>{h(str(r.get('game_group_id','تنظیم نشده')))}</code>\n📢 جوین اجباری: {h(ch)}\n🔑 کل امکانات: {'فعال 🟢' if enabled else 'خاموش 🔴'}\nاجرای سرویس: {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}"), IK(
+        [B("🆔 تغییر آیدی مدیر", f"a:repedit:{bid}:owner", "primary"), B("👤 تغییر یوزرنیم", f"a:repedit:{bid}:username", "primary")],
+        [B("👥 لینک گروه", f"a:repedit:{bid}:group", "primary"), B("🆔 آیدی گروه", f"a:repedit:{bid}:groupid", "primary")],
+        [B("📢 تنظیم کانال", f"a:repedit:{bid}:channel", "primary")],
+        [B(f"🔑 همه امکانات: {'خاموش' if enabled else 'فعال'}", f"a:reptoggle:{bid}", "success" if not enabled else "danger")],
+        [B("▶️ اجرای ربات" if not r.get('running') else "⏹ توقف ربات", f"a:repstart:{bid}", "success" if not r.get('running') else "danger")],
+        [B("🔙 لیست نمایندگی‌ها", "a:reps:0", "primary")])
+
 async def admin_cb(cb, uid, parts):
     act = parts[1]
     owner_only = {"owa", "owd", "ada", "add", "sec"}
     if act in owner_only and not is_owner(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="⛔ فقط مالک", show_alert=True)
     arg = parts[2] if len(parts) > 2 else ""
+    if act == "reps":
+        return await edit(cb, *reps_admin_page(int(arg or 0)))
+    if act == "repd" and arg in REPS:
+        return await edit(cb, *rep_admin_detail(arg))
+    if act == "repedit" and len(parts) >= 4 and parts[2] in REPS:
+        bid, key = parts[2], parts[3]
+        STEP[uid] = {"n": "rep_admin_edit", "bid": bid, "k": key}
+        prompts = {"owner": "آیدی عددی مدیر/مالک نمایندگی را بفرستید:", "username": "یوزرنیم یا نام نمایشی نماینده را بفرستید (با یا بدون @):", "group": "لینک گروه شرط‌بندی (https://t.me/... یا لینک دعوت) را بفرستید؛ برای خاموش‌کردن: خاموش", "channel": "یوزرنیم کانال عمومی (مثلاً @mychannel) را بفرستید؛ برای خاموش‌کردن: خاموش", "groupid": "آیدی عددی گروه شرط‌بندی (معمولاً -100...) را بفرستید؛ برای خاموش‌کردن: خاموش"}
+        return await edit(cb, prompts.get(key, "مقدار جدید را ارسال کنید:"), IK([B("لغو", f"a:repd:{bid}", "danger")]))
+    if act == "reptoggle" and arg in REPS:
+        r = REPS[arg]; r["enabled"] = not bool(r.get("enabled", True))
+        if r["enabled"]:
+            try: await start_rep(arg); r["running"] = True
+            except Exception as e:
+                r["enabled"] = False; rep_store.mark()
+                return await edit(cb, f"⚠️ فعال‌سازی/اجرا ناموفق: {h(str(e)[:120])}", IK([B("بازگشت", f"a:repd:{arg}", "primary")]))
+        else:
+            await stop_rep(arg); r["running"] = False
+        rep_store.mark()
+        return await edit(cb, *rep_admin_detail(arg))
+    if act == "repstart" and arg in REPS:
+        r = REPS[arg]
+        if r.get("running"):
+            await stop_rep(arg); r["running"] = False
+        else:
+            try: await start_rep(arg); r["running"] = True
+            except Exception as e: return await edit(cb, f"❌ اجرا نشد: {h(str(e)[:150])}", IK([B("بازگشت", f"a:repd:{arg}", "primary")]))
+        rep_store.mark(); return await edit(cb, *rep_admin_detail(arg))
     if act == "home":
         STEP.pop(uid, None)
         return await edit(cb, *adm_home())
@@ -1600,6 +1658,29 @@ async def admin_cb(cb, uid, parts):
 
 async def admin_step(uid, m, text, st):
     n = st["n"]
+    if n == "rep_admin_edit":
+        bid, key = st.get("bid"), st.get("k")
+        if bid not in REPS:
+            STEP.pop(uid, None); return await send(uid, "نمایندگی حذف شده است.", main_kb(uid))
+        val = text.strip(); rec = REPS[bid]
+        if key == "owner":
+            if not val.isdigit() or int(val) <= 0: return await send(uid, "❌ آیدی عددی معتبر بفرستید.")
+            rec["owner"] = int(val)
+        elif key == "username":
+            rec["display_username"] = val.lstrip("@").strip()
+        elif key == "group":
+            rec["game_group"] = "" if val.lower() in ("خاموش", "off", "0", "-") else val
+        elif key == "channel":
+            rec["force_channel"] = "" if val.lower() in ("خاموش", "off", "0", "-") else val.lstrip("@").strip()
+        elif key == "groupid":
+            if val.lower() in ("خاموش", "off", "0", "-"):
+                rec["game_group_id"] = 0
+            elif not re.fullmatch(r"-?\d+", val):
+                return await send(uid, "❌ آیدی عددی گروه باید عدد (معمولاً با -100) باشد.")
+            else:
+                rec["game_group_id"] = int(val)
+        rep_store.mark(); STEP.pop(uid, None)
+        return await send(uid, "✅ تنظیم نمایندگی ذخیره شد.", IK([B("⚙️ بازگشت به نمایندگی", f"a:repd:{bid}", "primary")]))
     if n == "bc":
         STEP[uid] = {"n": "bc_ok", "mid": m["message_id"]}
         return await send(uid, "ارسال برای همهٔ کاربران؟", IK([B("✅ ارسال", "a:bcy", "success"), B("❌ لغو", "a:bcn", "danger")]))
@@ -2234,6 +2315,10 @@ async def on_group(m):
     frm = m.get("from") or {}
     if frm.get("is_bot") or not frm.get("id"):
         return
+    if REP_CHILD_MODE:
+        assigned_group = int(env("REP_GAME_GROUP_ID", "0") or 0)
+        if assigned_group and int(m.get("chat", {}).get("id", 0)) != assigned_group:
+            return
     text = norm(m.get("text"))
     if not text:
         return
@@ -2464,7 +2549,7 @@ async def rep_child_update(api, bid, owner, update):
             rows = [[B("🎮 بازی‌ها", "child:games", "success")]]
             if GAME_GROUP_LINK: rows.append([B("👥 گروه بازی", url=GAME_GROUP_LINK, style="primary")])
             rows.append([B("🛟 پشتیبانی", url=f"https://t.me/{SUPPORT}", style="primary")])
-            await api.call("sendMessage", chat_id=uid, text=f"🤖 به @{REPS[bid].get('username','')} خوش آمدید\nاین ربات نمایندگی NIRO است.", reply_markup=IK(*rows))
+            await api.call("sendMessage", chat_id=uid, text=f"🤖 به @{REPS[bid].get('display_username') or REPS[bid].get('username','')} خوش آمدید\nاین ربات نمایندگی NIRO است.", reply_markup=IK(*rows))
         elif text == "/games":
             if GAME_GROUP_LINK: await api.call("sendMessage", chat_id=uid, text="برای بازی وارد گروه شوید.", reply_markup=IK([B("ورود به گروه بازی", url=GAME_GROUP_LINK, style="success")]))
             else: await api.call("sendMessage", chat_id=uid, text="لینک گروه هنوز تنظیم نشده است.")
@@ -2501,6 +2586,8 @@ async def start_rep(bid):
             return
         REP_RUN.pop(bid, None)
     rec = REPS[bid]
+    if not rec.get("enabled", True):
+        raise RuntimeError("نمایندگی از پنل اصلی غیرفعال شده است")
     token = rep_token_decrypt(rec["owner"], bid, rec["enc"])
     child_data = DATA / "representatives" / bid
     child_data.mkdir(parents=True, exist_ok=True)
@@ -2513,9 +2600,11 @@ async def start_rep(bid):
         "OWNERS": str(rec["owner"]),
         "DATA_DIR": str(child_data),
         "NIRO_REP_CHILD": "1",
-        "CHANNEL": CHANNEL,
+        "CHANNEL": str(rec.get("force_channel", CHANNEL) or ""),
         "SUPPORT": SUPPORT,
-        "GAME_GROUP_LINK": GAME_GROUP_LINK,
+        "GAME_GROUP_LINK": str(rec.get("game_group", GAME_GROUP_LINK) or ""),
+        "REP_GAME_GROUP_ID": str(rec.get("game_group_id", 0) or 0),
+        "REP_FORCE_JOIN": "1" if rec.get("force_channel", CHANNEL) else "0",
     })
     # Keep the same encryption key if configured by Railway; otherwise each instance
     # creates and retains its own key inside its own persistent data directory.
