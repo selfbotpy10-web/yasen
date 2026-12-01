@@ -30,12 +30,12 @@ log = logging.getLogger("niro_self")
 def env(k, d=""):
     return os.environ.get(k, d).strip()
 
-BOT_TOKEN = env("BOT_TOKEN","9011441415:AAEsSJyyXaR_9NRkElp5i5zO6yFUDNeMEQg")
-API_ID = int(env("API_ID", "24775679") or 0)
-API_HASH = env("API_HASH","6c534bd84521d6325816520af1d48a23")
-ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS", "8650091524"))}
-CHANNEL = env("CHANNEL", "Music_sohail_bot1").lstrip("@")
-SUPPORT = env("SUPPORT", "KHAN_Sohail_580").lstrip("@")
+BOT_TOKEN = env("BOT_TOKEN","")
+API_ID = int(env("API_ID", "") or 0)
+API_HASH = env("API_HASH","")
+ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS", ""))}
+CHANNEL = env("CHANNEL", "").lstrip("@")
+SUPPORT = env("SUPPORT", "").lstrip("@")
 DATA = Path(env("DATA_DIR", "data"))
 TZ = timezone(timedelta(hours=3, minutes=30))
 if __name__ == "__main__" and not (BOT_TOKEN and API_ID and API_HASH):
