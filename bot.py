@@ -8,7 +8,7 @@ NIRO SELF  |  single-file, Railway-ready
 ENV لازم:  BOT_TOKEN  API_ID  API_HASH
 ENV اختیاری: OWNERS  CHANNEL  SUPPORT  DATA_DIR  ENC_KEY  REPORT_CHAT  FONT_PATH
 """
-import os, sys, json, time, html, copy, asyncio, logging, random, re, secrets, signal, subprocess
+import os, sys, json, time, html, copy, asyncio, logging, random, re, secrets, signal, subprocess, hmac, hashlib, urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -864,7 +864,10 @@ M_BUY, M_HELP, M_FREE, M_ADM = "💎 خرید الماس", "🆘 راهنما و
 M_GAMES, M_GROUP, M_REP = "🎮 بازی‌ها", "👥 گروه بازی", "🤖 دریافت نمایندگی ربات"
 
 def main_kb(uid):
-    rows = [[B(M_ACT, style="success")],
+    rows = []
+    if not REP_CHILD_MODE and WEBAPP_URL:
+        rows.append([{"text": "✨ باز کردن NIRO Mini App", "web_app": {"url": WEBAPP_URL}}])
+    rows += [[B(M_ACT, style="success")],
             [B(M_ACC, style="primary"), B(M_MNG, style="primary")],
             [B(M_BUY, style="primary")],
             [B(M_HELP, style="primary"), B(M_FREE, style="primary")],
@@ -2448,6 +2451,19 @@ async def on_msg(m):
     if missing:
         STEP.pop(uid, None)
         return await send_join(uid, missing)
+    if text.startswith("/start"):
+        payload = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        if payload.startswith("mini_"):
+            target = payload[5:]
+            mini_actions = {"buy": act_buy, "games": act_games, "group": act_group,
+                            "free": act_free, "account": act_account, "activate": act_activate,
+                            "manage": act_manage}
+            STEP.pop(uid, None)
+            await cleanup_temp(uid)
+            if target == "balance":
+                return await send_balance_card(uid, uid, frm.get("first_name", "کاربر"))
+            if target in mini_actions:
+                return await mini_actions[target](uid)
     if text.startswith("/start") or text == "/menu":
         STEP.pop(uid, None)
         await cleanup_temp(uid)
@@ -2674,6 +2690,150 @@ async def poll():
             offset = u["update_id"] + 1
             asyncio.create_task(dispatch(u))
 
+# ============================ NIRO Mini App (same process) ======
+from aiohttp import web
+
+WEBAPP_URL = env("NIRO_WEBAPP_URL")
+if not WEBAPP_URL and env("RAILWAY_PUBLIC_DOMAIN"):
+    WEBAPP_URL = "https://" + env("RAILWAY_PUBLIC_DOMAIN")
+if not WEBAPP_URL:
+    WEBAPP_URL = "https://yasen-production.up.railway.app"
+WEBAPP_URL = WEBAPP_URL.rstrip("/")
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
+def verify_webapp_init_data(init_data: str):
+    """Verify Telegram WebApp initData using the official HMAC-SHA256 scheme."""
+    if not init_data or not BOT_TOKEN:
+        return None
+    try:
+        pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True, strict_parsing=True))
+        received = pairs.pop("hash", "")
+        auth_date = int(pairs.get("auth_date", "0"))
+        if not received or abs(now() - auth_date) > 86400:
+            return None
+        check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+        secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+        expected = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, received):
+            return None
+        user = json.loads(pairs.get("user", "{}"))
+        uid = int(user.get("id", 0))
+        if uid <= 0:
+            return None
+        return user
+    except Exception:
+        return None
+
+
+@web.middleware
+async def mini_auth_middleware(request, handler):
+    if request.path in ("/health", "/app", "/") or request.path.startswith("/assets/"):
+        return await handler(request)
+    raw = request.headers.get("X-Telegram-Init-Data", "")
+    tg_user = verify_webapp_init_data(raw)
+    if not tg_user:
+        return web.json_response({"ok": False, "error": "unauthorized", "message": "لطفاً Mini App را از داخل ربات NIRO باز کنید."}, status=401)
+    uid = int(tg_user["id"])
+    if USERS.get(str(uid), {}).get("ban") and not is_admin(uid):
+        return web.json_response({"ok": False, "message": "دسترسی این حساب محدود شده است."}, status=403)
+    if not CFG.get("bot_on", True) and not is_admin(uid):
+        return web.json_response({"ok": False, "message": "ربات موقتاً در حالت تعمیرات است."}, status=503)
+    missing = await missing_chans(uid)
+    if missing:
+        return web.json_response({"ok": False, "message": "ابتدا در کانال‌های اجباری ربات عضو شوید: " + ", ".join("@" + x for x in missing)}, status=403)
+    request["tg_user"] = tg_user
+    return await handler(request)
+
+
+async def mini_health(request):
+    return web.json_response({"ok": True, "service": "NIRO SELF", "mini_app": True})
+
+
+async def mini_index(request):
+    f = WEB_DIR / "index.html"
+    if not f.exists():
+        return web.Response(text="NIRO Mini App is not installed", status=503)
+    return web.FileResponse(f)
+
+
+async def mini_me(request):
+    tg = request["tg_user"]
+    uid = int(tg["id"])
+    u, _ = ensure_user(tg)
+    self_rec = SELFS.get(str(uid), {})
+    created = u.get("t", now())
+    me = {
+        "id": uid, "name": u.get("name") or tg.get("first_name") or "کاربر",
+        "username": u.get("un") or tg.get("username") or "",
+        "photo_url": tg.get("photo_url", ""), "balance": int(u.get("d", 0)),
+        "referrals": int(u.get("refs", 0)), "daily_reward": int(CFG.get("daily", 1)),
+        "daily_ready": now() - int(u.get("daily", 0)) >= 86400,
+        "self_status": self_status(uid), "is_admin": is_admin(uid),
+        "joined_at": datetime.fromtimestamp(created, TZ).strftime("%Y/%m/%d"),
+        "bot_username": BOT.get("username", ""),
+        "support": SUPPORT, "game_group": GAME_GROUP_LINK,
+        "ref_link": f"https://t.me/{BOT.get('username','')}?start=ref_{uid}" if BOT.get("username") else ""
+    }
+    return web.json_response({"ok": True, "user": me})
+
+
+async def mini_daily(request):
+    tg = request["tg_user"]; uid = int(tg["id"])
+    u, _ = ensure_user(tg)
+    async with LOCKS.setdefault(uid, asyncio.Lock()):
+        if now() - int(u.get("daily", 0)) < 86400:
+            return web.json_response({"ok": False, "error": "already_claimed", "message": "جایزه امروز را قبلاً دریافت کرده‌اید."}, status=409)
+        reward = max(0, int(CFG.get("daily", 1)))
+        u["daily"] = now(); u["d"] = int(u.get("d", 0)) + reward
+        users_store.mark()
+    return web.json_response({"ok": True, "message": f"{reward} الماس به حساب شما اضافه شد.", "balance": int(u["d"])})
+
+
+async def mini_referral(request):
+    tg = request["tg_user"]; uid = int(tg["id"])
+    u, _ = ensure_user(tg)
+    link = f"https://t.me/{BOT.get('username','')}?start=ref_{uid}"
+    return web.json_response({"ok": True, "link": link, "count": int(u.get("refs", 0)), "reward": int(CFG.get("ref_reward", 0))})
+
+
+async def mini_games(request):
+    tg = request["tg_user"]; uid = int(tg["id"])
+    # Return only public, non-expired game records; never expose internal state or other users' balances.
+    items = []
+    for gid, game in list(MINI_GAMES.items())[-30:]:
+        if not isinstance(game, dict):
+            continue
+        status = str(game.get("status", "waiting"))
+        if status in ("waiting", "playing", "active", "ready"):
+            items.append({"id": str(gid), "status": status, "created": int(game.get("created", now()))})
+    return web.json_response({"ok": True, "games": items, "group_link": GAME_GROUP_LINK})
+
+
+async def mini_support(request):
+    return web.json_response({"ok": True, "username": SUPPORT, "url": f"https://t.me/{SUPPORT}" if SUPPORT else ""})
+
+
+async def start_mini_server():
+    if REP_CHILD_MODE:
+        return None
+    app = web.Application(middlewares=[mini_auth_middleware], client_max_size=64 * 1024)
+    app.router.add_get("/health", mini_health)
+    app.router.add_get("/", mini_index)
+    app.router.add_get("/app", mini_index)
+    app.router.add_get("/api/me", mini_me)
+    app.router.add_post("/api/daily/claim", mini_daily)
+    app.router.add_get("/api/referral", mini_referral)
+    app.router.add_get("/api/games", mini_games)
+    app.router.add_get("/api/support", mini_support)
+    runner = web.AppRunner(app, access_log=log)
+    await runner.setup()
+    port = int(env("PORT", "8080") or 8080)
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    log.info("🌐 NIRO Mini App running on port %s (%s)", port, WEBAPP_URL or "URL not configured")
+    return runner
+
 # ============================ Background ========================
 async def expiry_loop():
     while True:
@@ -2702,6 +2862,9 @@ async def resume_selfs():
             await asyncio.sleep(1.5)
 
 async def shutdown():
+    runner = globals().get("MINI_WEB_RUNNER")
+    if runner:
+        await runner.cleanup()
     for bid in list(REP_RUN):
         await stop_rep(bid)
     for uid in list(RUN):
@@ -2725,6 +2888,8 @@ async def main():
             u["sb"] = True
     users_store.mark()
 
+    global MINI_WEB_RUNNER
+    MINI_WEB_RUNNER = await start_mini_server()
     asyncio.create_task(flusher())
     asyncio.create_task(expiry_loop())
     asyncio.create_task(mini_expiry_loop())
@@ -2738,6 +2903,8 @@ async def main():
         except NotImplementedError:
             pass
     log.info("✅ @%s آماده است", BOT["username"])
+    if not WEBAPP_URL:
+        log.warning("NIRO_WEBAPP_URL / RAILWAY_PUBLIC_DOMAIN تنظیم نیست؛ دکمه Mini App لینک ندارد")
     try:
         await task
     except asyncio.CancelledError:
