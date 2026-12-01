@@ -30,12 +30,13 @@ log = logging.getLogger("niro_self")
 def env(k, d=""):
     return os.environ.get(k, d).strip()
 
-BOT_TOKEN = env("BOT_TOKEN","9011441415:AAEsSJyyXaR_9NRkElp5i5zO6yFUDNeMEQg")
-API_ID = int(env("API_ID", "24775679") or 0)
-API_HASH = env("API_HASH","6c534bd84521d6325816520af1d48a23")
-ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS", "8650091524"))}
+BOT_TOKEN = env("BOT_TOKEN")
+API_ID = int(env("API_ID") or 0)
+API_HASH = env("API_HASH")
+ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS"))}
 CHANNEL = env("CHANNEL", "Music_sohail_bot1").lstrip("@")
 SUPPORT = env("SUPPORT", "KHAN_Sohail_580").lstrip("@")
+GAME_GROUP_LINK = env("GAME_GROUP_LINK")
 DATA = Path(env("DATA_DIR", "data"))
 TZ = timezone(timedelta(hours=3, minutes=30))
 if __name__ == "__main__" and not (BOT_TOKEN and API_ID and API_HASH):
@@ -134,8 +135,6 @@ for _k, _v in PANEL_DEFAULT.items():
 users_store = JStore("users.json", {})
 USERS = users_store.data
 selfs_store = JStore("selfs.json", {})
-orders_store = JStore("diamond_orders.json", {})
-ORDERS = orders_store.data
 SELFS = selfs_store.data
 
 def is_owner(u):
@@ -847,6 +846,9 @@ async def panel_action(uid, inline_id, data):
 
 # ============================ Builder bot: users ================
 vault = Vault()
+rep_store = JStore("representatives.json", {})
+REPS = rep_store.data                 # token ciphertext only; never plaintext
+REP_RUN = {}                           # bot_id -> (BotAPI, task, token metadata)
 STEP, TEMP, LOCKS = {}, {}, {}
 AUTH_ERRS = tuple(getattr(errors, n) for n in (
     "AuthKeyUnregistered", "UserDeactivated", "UserDeactivatedBan", "SessionRevoked", "SessionExpired",
@@ -854,12 +856,15 @@ AUTH_ERRS = tuple(getattr(errors, n) for n in (
 
 M_ACT, M_ACC, M_MNG = "✅ فعالسازی سلف", "👤 حساب کاربری", "⚙️ مدیریت سلف"
 M_BUY, M_HELP, M_FREE, M_ADM = "💎 خرید الماس", "🆘 راهنما و پشتیبانی", "🎁 الماس رایگان", "👑 پنل مدیریت"
+M_GAMES, M_GROUP, M_REP = "🎮 بازی‌ها", "👥 گروه بازی", "🤖 دریافت نمایندگی ربات"
 
 def main_kb(uid):
     rows = [[B(M_ACT, style="success")],
             [B(M_ACC, style="primary"), B(M_MNG, style="primary")],
             [B(M_BUY, style="primary")],
-            [B(M_HELP, style="primary"), B(M_FREE, style="primary")]]
+            [B(M_HELP, style="primary"), B(M_FREE, style="primary")],
+            [B(M_GAMES, style="success"), B(M_GROUP, style="primary")],
+            [B(M_REP, style="success")]]
     if is_admin(uid):
         rows.append([B(M_ADM, style="danger")])
     return RK(*rows)
@@ -906,56 +911,8 @@ async def send_join(uid, missing):
                IK(*rows))
 
 async def show_menu(uid):
-    import asyncio
-
-    welcome = """🤖 به ربات هوشمند Niro Self خوش آمدید!
-
-✨ نسل جدید ربات‌های همه‌کاره تلگرام با امکانات پیشرفته و مدیریت حرفه‌ای
-
-🛡️ مدیریت کامل گروه با پنل اختصاصی
-🔒 امنیت هوشمند، ضد اسپم، ضد تبچی و...
-
-⚙️ ده‌ها قابلیت اختصاصی و دستورات هوشمند
-⬇️ ذخیره تایمی، نگهبان چت و ذخیره رسانه‌ها و...
-
-🎮 بازی‌های آنلاین دونفره و گروهی
-
-🚀 همین حالا شروع کنید
-👇 از دکمه‌های زیر برای مدیریت گروه، فعال‌سازی سلف‌بات یا ورود به بازی‌های آنلاین استفاده کنید.
-
-Niro Self | با ما پشیمان نخواهید شد."""
-
-    msg = await send(uid, welcome[:4], photo=await ph_menu(uid))
-    if not msg or not msg.get("message_id"):
-        return
-
-    message_id = msg["message_id"]
-    is_photo = bool(msg.get("photo"))
-
-    for end_pos in range(8, len(welcome), 4):
-        try:
-            if is_photo:
-                await bot.call("editMessageCaption", chat_id=uid,
-                               message_id=message_id, caption=welcome[:end_pos])
-            else:
-                await bot.call("editMessageText", chat_id=uid,
-                               message_id=message_id, text=welcome[:end_pos],
-                               link_preview_options={"is_disabled": True})
-        except Exception as e:
-            log.warning("welcome animation: %s", e)
-            break
-        await asyncio.sleep(0.08)
-
-    if is_photo:
-        await bot.call("editMessageCaption", chat_id=uid, message_id=message_id,
-                       caption=welcome)
-    else:
-        await bot.call("editMessageText", chat_id=uid, message_id=message_id,
-                       text=welcome,
-                       link_preview_options={"is_disabled": True})
-
-    await send(uid, "👇 از منوی زیر انتخاب کنید:", main_kb(uid))
-
+    await send(uid, "🌟 <b>به ربات سلف‌ساز خوش آمدید</b>\nاز دکمه‌های زیر استفاده کنید 👇",
+               main_kb(uid), photo=await ph_menu(uid))
 
 def self_status(uid):
     s = SELFS.get(str(uid))
@@ -1055,13 +1012,9 @@ async def act_manage(uid):
                   [B("📖 راهنما", "u:s:help", "primary"), B("🗑 حذف سلف", "u:s:del", "danger")]))
 
 async def act_buy(uid):
-    STEP[uid] = {"n": "buy_amount", "amount": ""}
-    return await send(uid, "💎 <b>خرید الماس</b>\\n\\nمبلغ را انتخاب کنید:\\n💰 مبلغ: <b>0</b>",
-        IK([B("1","u:bd:1"),B("2","u:bd:2"),B("3","u:bd:3")],
-           [B("4","u:bd:4"),B("5","u:bd:5"),B("6","u:bd:6")],
-           [B("7","u:bd:7"),B("8","u:bd:8"),B("9","u:bd:9")],
-           [B("⌫","u:bd:del","danger"),B("0","u:bd:0"),B("✅ تأیید","u:bd:ok","success")],
-           [B("❌ انصراف","u:bd:cancel","danger")]))
+    await send(uid, CFG["buy_text"], IK([B("📤 ارسال رسید پرداخت", "u:rcpt", "success")],
+                                         *([[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else [])),
+               photo=await ph_menu(uid))
 
 async def act_help(uid):
     rows = [[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else []
@@ -1074,10 +1027,99 @@ async def act_free(uid):
                     f"👥 دعوت‌های شما: {u['refs']}\n🔗 لینک شما:\n<code>{link}</code>",
                IK([B(f"🎁 جایزه روزانه ({CFG['daily']} 💎)", "u:daily", "success")]), photo=await ph_menu(uid))
 
+async def act_games(uid):
+    rows = []
+    if GAME_GROUP_LINK:
+        rows.append([B("🎲 ورود به گروه و بازی شرطی", url=GAME_GROUP_LINK, style="success")])
+    rows.append([B("📋 قوانین بازی", "u:games:rules", "primary")])
+    rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
+    await send(uid, "🎮 <b>بخش بازی‌های NIRO</b>\n\nبازی‌های شرطی در گروه انجام می‌شود. برای شرکت، وارد گروه شوید و دستور بازی را طبق قوانین گروه بفرستید.", IK(*rows), photo=await ph_menu(uid))
+
+async def act_group(uid):
+    if not GAME_GROUP_LINK:
+        return await send(uid, "⚠️ لینک گروه هنوز در تنظیمات Railway ثبت نشده است. متغیر GAME_GROUP_LINK را اضافه کنید.", main_kb(uid))
+    await send(uid, "👥 <b>گروه رسمی بازی</b>\nبرای ورود روی دکمه زیر بزنید.", IK([B("🚪 ورود به گروه بازی", url=GAME_GROUP_LINK, style="success")], [B("🔙 بازگشت", "u:back", "primary")]))
+
+REP_PRICE = 500_000
+
+def rep_token_encrypt(owner, bot_id, token):
+    nonce = os.urandom(12)
+    aad = f"rep:{owner}:{bot_id}".encode()
+    encrypted = vault.aes.encrypt(nonce, token.encode(), aad)
+    return (nonce + encrypted).hex()
+
+def rep_token_decrypt(owner, bot_id, blob):
+    raw = bytes.fromhex(blob)
+    aad = f"rep:{owner}:{bot_id}".encode()
+    return vault.aes.decrypt(raw[:12], raw[12:], aad).decode()
+
+async def act_rep(uid):
+    owned = [r for r in REPS.values() if int(r.get("owner", 0)) == uid]
+    if owned:
+        rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}", f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
+        rows.append([B("➕ ساخت نمایندگی جدید", "u:rep:new", "success")])
+        rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
+        return await send(uid, "🤖 <b>مدیریت ربات‌های نمایندگی شما</b>", IK(*rows))
+    bal = dia(uid)
+    if bal < REP_PRICE:
+        return await send(uid, f"🤖 <b>دریافت نمایندگی ربات</b>\n\nهزینه فعال‌سازی: <b>{REP_PRICE:,} الماس</b>\nموجودی شما: <b>{bal:,}</b>\n\nبرای دریافت نمایندگی ابتدا موجودی را تکمیل کنید.", IK([B("💎 خرید الماس", "u:buy", "success")], [B("🔙 بازگشت", "u:back", "primary")]))
+    await send(uid, f"🤖 <b>نمایندگی ربات</b>\n\nهزینه: <b>{REP_PRICE:,} الماس</b>\nپس از تأیید توکن، هزینه کسر و ربات شما روی سرور اجرا می‌شود.\n\nتوکن را از BotFather بگیرید و ارسال کنید. <b>توکن را به هیچ شخص دیگری ندهید.</b>", IK([B("✅ شروع ساخت ربات", "u:rep:new", "success")], [B("🔙 بازگشت", "u:back", "danger")]))
+
+async def rep_begin(uid):
+    if dia(uid) < REP_PRICE:
+        return await act_rep(uid)
+    STEP[uid] = {"n": "rep_token"}
+    await send(uid, "🔐 توکن BotFather را ارسال کنید. پیام توکن پس از دریافت حذف می‌شود؛ توکن فقط رمزنگاری‌شده ذخیره خواهد شد.\nلغو: /cancel", main_kb(uid))
+
+async def rep_add_token(uid, m, text):
+    STEP.pop(uid, None)
+    await delete_msg(m)
+    token = text.strip()
+    if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", token):
+        return await send(uid, "❌ قالب توکن درست نیست. از BotFather توکن معتبر بگیرید و دوباره از منوی نمایندگی شروع کنید.", main_kb(uid))
+    test = BotAPI(token)
+    try:
+        me = await test.call("getMe")
+    except Exception:
+        if test.sess:
+            await test.sess.close()
+        return await send(uid, "❌ توکن معتبر نیست یا تلگرام پاسخ نداد. توکن جدید را از BotFather بررسی کنید.", main_kb(uid))
+    finally:
+        if test.sess and not test.sess.closed:
+            await test.sess.close()
+    bid = str(me["id"])
+    if bid in REPS:
+        return await send(uid, "⚠️ این ربات قبلاً در سیستم ثبت شده است.", main_kb(uid))
+    if dia(uid) < REP_PRICE:
+        return await send(uid, "❌ موجودی شما در زمان تأیید کافی نیست؛ هیچ هزینه‌ای کسر نشد.", main_kb(uid))
+    REPS[bid] = {"id": bid, "owner": uid, "username": me.get("username", ""), "name": me.get("first_name", ""),
+                  "enc": rep_token_encrypt(uid, bid, token), "running": False, "created": now()}
+    add_dia(uid, -REP_PRICE)
+    rep_store.mark(); users_store.mark()
+    try:
+        await start_rep(bid)
+        REPS[bid]["running"] = True; rep_store.mark()
+        result = "🟢 ربات ساخته شد و اجرا شد."
+    except Exception as e:
+        log.warning("rep start %s failed: %s", bid, e)
+        result = "🟡 ربات ثبت و توکن رمزنگاری شد، اما اجرا نشد؛ از پنل مدیریت ربات تلاش کنید."
+    await send(uid, f"🎉 <b>نمایندگی ثبت شد</b>\n🤖 @{h(me.get('username',''))}\n💎 {REP_PRICE:,} الماس کسر شد\n{result}", main_kb(uid))
+
+async def rep_panel(uid, bid):
+    r = REPS.get(str(bid))
+    if not r or int(r.get("owner", 0)) != uid:
+        return await safe_send(uid, "⛔ این ربات متعلق به شما نیست.")
+    running = str(bid) in REP_RUN
+    kb = IK([B("⏹ توقف" if running else "▶️ اجرا", f"rep:{'stop' if running else 'start'}:{bid}", "danger" if running else "success")],
+            [B("🗑 حذف از سیستم", f"rep:confirmdel:{bid}", "danger")],
+            [B("🔙 بازگشت", "u:rep:list", "primary")])
+    await safe_send(uid, f"🤖 <b>@{h(r.get('username',''))}</b>\n🆔 <code>{bid}</code>\nوضعیت: {'فعال 🟢' if running else 'خاموش 🔴'}\nتوکن ذخیره‌شده: رمزنگاری AES-256-GCM", kb)
+
 # کلیدهای منو با restyle ذخیره می‌شوند، چون متن دکمه‌ها هم همان‌طور ارسال می‌شود
 MENU_ACTIONS = {restyle(k): v for k, v in {
     M_ACT: act_activate, M_ACC: act_account, M_MNG: act_manage,
-    M_BUY: act_buy, M_HELP: act_help, M_FREE: act_free}.items()}
+    M_BUY: act_buy, M_HELP: act_help, M_FREE: act_free,
+    M_GAMES: act_games, M_GROUP: act_group, M_REP: act_rep}.items()}
 
 # ---------- login flow ----------
 async def begin_login(uid, phone):
@@ -1139,6 +1181,8 @@ async def on_step(uid, m, text, st):
         STEP.pop(uid, None)
         await cleanup_temp(uid)
         return await send(uid, "لغو شد.", main_kb(uid))
+    if n == "rep_token":
+        return await rep_add_token(uid, m, text)
     if n == "act_phone":
         c = m.get("contact")
         if not c or c.get("user_id") != uid:
@@ -1189,28 +1233,15 @@ async def on_step(uid, m, text, st):
         await send(uid, f"✅ {a} الماس منتقل شد.", main_kb(uid))
         return await safe_send(int(to), f"💎 {a} الماس از طرف <code>{uid}</code> دریافت کردید.")
     if n == "receipt":
-        amount = int(st.get("amount", 0))
-        if amount <= 0:
-            STEP.pop(uid, None)
-            return await send(uid, "❌ سفارش نامعتبر است.", main_kb(uid))
-        oid = str(now()) + str(uid) + str(len(ORDERS))
-        ORDERS[oid] = {"uid": uid, "amount": amount, "status": "pending"}
-        orders_store.mark()
         STEP.pop(uid, None)
-        sent = 0
-        for admin in {*ENV_OWNERS, *CFG["owners"], *CFG["admins"]}:
+        for o in {*ENV_OWNERS, *CFG["owners"]}:
             try:
-                await bot.call("copyMessage", chat_id=admin, from_chat_id=uid, message_id=m["message_id"])
-                await send(admin, f"🧾 رسید خرید\\n👤 {h(USERS[str(uid)].get('name',''))}\\n🆔 <code>{uid}</code>\\n💎 <b>{amount:,}</b> الماس\\nسفارش: <code>{oid}</code>",
-                    IK([B("✅ تأیید",f"a:payok:{oid}","success"),B("❌ رد",f"a:payno:{oid}","danger")]))
-                sent += 1
+                await bot.call("copyMessage", chat_id=o, from_chat_id=uid, message_id=m["message_id"])
+                await send(o, f"🧾 رسید از <a href='tg://user?id={uid}'>{h(USERS[str(uid)].get('name', ''))}</a> (<code>{uid}</code>)",
+                           IK([B("✅ تایید و شارژ", f"a:rc:{uid}", "success"), B("❌ رد", f"a:rr:{uid}", "danger")]))
             except Exception as e:
-                log.info("receipt: %s", e)
-        if not sent:
-            ORDERS[oid]["status"] = "delivery_failed"
-            orders_store.mark()
-            return await send(uid, "⚠️ رسید به ادمین نرسید؛ با پشتیبانی تماس بگیرید.", main_kb(uid))
-        return await send(uid, f"✅ رسید ثبت شد. مبلغ سفارش: <b>{amount:,}</b> الماس.", main_kb(uid))
+                log.info("receipt fwd: %s", e)
+        return await send(uid, "✅ رسید ارسال شد؛ پس از بررسی الماس شارژ می‌شود.", main_kb(uid))
     if is_admin(uid):
         return await admin_step(uid, m, text, st)
     STEP.pop(uid, None)
@@ -1220,6 +1251,13 @@ async def user_cb(cb, uid, parts):
     act, u = parts[1], USERS[str(uid)]
     msg = cb["message"]
     chat = msg["chat"]["id"]
+    if act == "rep" and len(parts) > 2:
+        sub = parts[2]
+        if sub == "new": return await rep_begin(uid)
+        if sub == "list": return await act_rep(uid)
+        if sub == "games": return await act_games(uid)
+    if act == "games" and len(parts) > 2 and parts[2] == "rules":
+        return await send(chat, "📜 <b>قوانین بازی</b>\nشرط فقط با موجودی کافی ثبت می‌شود. برای مشاهده و انجام بازی به گروه رسمی مراجعه کنید.", IK([B("👥 گروه بازی", url=GAME_GROUP_LINK, style="success")]) if GAME_GROUP_LINK else None)
     if act == "back" or act == "cancel":
         STEP.pop(uid, None)
         await delete_msg(msg)
@@ -1233,34 +1271,6 @@ async def user_cb(cb, uid, parts):
     if act == "tr":
         STEP[uid] = {"n": "tr_id"}
         return await send(chat, "🆔 آیدی عددی گیرنده را بفرستید:")
-    if act == "bd":
-        st = STEP.get(uid)
-        if not st or st.get("n") != "buy_amount":
-            return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="صفحه منقضی شده", show_alert=True)
-        sub = parts[2] if len(parts) > 2 else ""
-        amount = st.get("amount", "")
-        if sub == "cancel":
-            STEP.pop(uid, None)
-            return await edit(cb, "❌ خرید لغو شد.", None)
-        if sub == "del":
-            amount = amount[:-1]
-        elif sub == "ok":
-            if not amount:
-                return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="مبلغ را وارد کنید", show_alert=True)
-            STEP[uid] = {"n": "receipt", "amount": int(amount)}
-            return await send(chat, CFG["buy_text"] + f"\\n\\n💎 مبلغ سفارش: <b>{int(amount):,}</b> الماس",
-                IK([B("📤 ارسال رسید پرداخت","u:rcpt","success")]),
-                photo=await ph_menu(uid))
-        elif sub.isdigit() and len(amount) < 7:
-            amount += sub
-        st["amount"] = amount
-        shown = f"{int(amount):,}" if amount else "0"
-        return await edit(cb, f"💎 <b>خرید الماس</b>\\n\\n💰 مبلغ: <b>{shown}</b>",
-            IK([B("1","u:bd:1"),B("2","u:bd:2"),B("3","u:bd:3")],
-               [B("4","u:bd:4"),B("5","u:bd:5"),B("6","u:bd:6")],
-               [B("7","u:bd:7"),B("8","u:bd:8"),B("9","u:bd:9")],
-               [B("⌫","u:bd:del","danger"),B("0","u:bd:0"),B("✅ تأیید","u:bd:ok","success")],
-               [B("❌ انصراف","u:bd:cancel","danger")]))
     if act == "buy":
         return await act_buy(uid)
     if act == "free":
@@ -1453,27 +1463,6 @@ async def admin_cb(cb, uid, parts):
     if act in owner_only and not is_owner(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="⛔ فقط مالک", show_alert=True)
     arg = parts[2] if len(parts) > 2 else ""
-    if act in ("payok", "payno"):
-        order = ORDERS.get(arg)
-        if not order or order.get("status") != "pending":
-            return await edit(cb, "⚠️ سفارش وجود ندارد یا قبلاً بررسی شده است.", None)
-        target, amount = str(order["uid"]), int(order["amount"])
-        if act == "payok":
-            if target not in USERS:
-                return await edit(cb, "❌ کاربر پیدا نشد؛ شارژ انجام نشد.", None)
-            USERS[target]["d"] += amount
-            users_store.mark()
-            order["status"] = "approved"
-            order["approved_by"] = uid
-            orders_store.mark()
-            await safe_send(int(target), f"✅ پرداخت تأیید شد؛ <b>{amount:,}</b> الماس شارژ شد.")
-            return await edit(cb, f"✅ سفارش تأیید و {amount:,} الماس شارژ شد.", None)
-        order["status"] = "rejected"
-        order["rejected_by"] = uid
-        orders_store.mark()
-        await safe_send(int(target), "❌ رسید شما رد شد؛ با پشتیبانی تماس بگیرید.")
-        return await edit(cb, "❌ سفارش رد شد؛ موجودی تغییر نکرد.", None)
-
     if act == "home":
         STEP.pop(uid, None)
         return await edit(cb, *adm_home())
@@ -2240,6 +2229,27 @@ async def on_cb(cb):
     parts = data.split(":")
     if USERS[str(uid)]["ban"] and not is_admin(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+    if parts[0] == "rep":
+        await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+        if len(parts) >= 3:
+            action, bid = parts[1], parts[2]
+            rec = REPS.get(str(bid))
+            if not rec or int(rec.get("owner", 0)) != uid:
+                return await safe_send(uid, "⛔ دسترسی ندارید.")
+            if action == "m": return await rep_panel(uid, bid)
+            if action == "start":
+                try: await start_rep(str(bid)); rec["running"] = True; rep_store.mark()
+                except Exception as e: return await safe_send(uid, f"❌ اجرا نشد: {h(str(e)[:150])}")
+                return await rep_panel(uid, bid)
+            if action == "stop":
+                await stop_rep(str(bid)); rec["running"] = False; rep_store.mark()
+                return await rep_panel(uid, bid)
+            if action == "confirmdel":
+                return await safe_send(uid, "⚠️ حذف، ربات را از NIRO پاک می‌کند ولی توکن را در BotFather با /revoke باطل کنید.", IK([B("🗑 تأیید حذف", f"rep:delete:{bid}", "danger"), B("لغو", f"rep:m:{bid}", "primary")]))
+            if action == "delete":
+                await stop_rep(str(bid)); REPS.pop(str(bid), None); rep_store.mark()
+                return await safe_send(uid, "🗑 از سیستم حذف شد. برای بی‌اعتبارکردن توکن، در BotFather /revoke بزنید.", IK([B("بازگشت", "u:rep:list", "primary")]))
+        return
     if parts[0] == "g":
         return await game_cb(cb, parts)
     if parts[0] == "a" and not is_admin(uid):
@@ -2265,6 +2275,71 @@ async def on_inline(q):
         res = {"type": "article", "id": "off", "title": "سلف فعال نیست",
                "input_message_content": {"message_text": "❌ سلف شما فعال نیست. از ربات سازنده فعالسازی کنید."}}
     await bot.call("answerInlineQuery", inline_query_id=q["id"], results=[res], cache_time=0, is_personal=True)
+
+async def rep_child_update(api, bid, owner, update):
+    msg = update.get("message")
+    cb = update.get("callback_query")
+    if msg and msg.get("chat", {}).get("type") == "private":
+        uid = msg.get("from", {}).get("id")
+        text = (msg.get("text") or "").strip()
+        if text.startswith("/start") or text in ("🎮 بازی‌ها", "بازی‌ها"):
+            rows = [[B("🎮 بازی‌ها", "child:games", "success")]]
+            if GAME_GROUP_LINK: rows.append([B("👥 گروه بازی", url=GAME_GROUP_LINK, style="primary")])
+            rows.append([B("🛟 پشتیبانی", url=f"https://t.me/{SUPPORT}", style="primary")])
+            await api.call("sendMessage", chat_id=uid, text=f"🤖 به @{REPS[bid].get('username','')} خوش آمدید\nاین ربات نمایندگی NIRO است.", reply_markup=IK(*rows))
+        elif text == "/games":
+            if GAME_GROUP_LINK: await api.call("sendMessage", chat_id=uid, text="برای بازی وارد گروه شوید.", reply_markup=IK([B("ورود به گروه بازی", url=GAME_GROUP_LINK, style="success")]))
+            else: await api.call("sendMessage", chat_id=uid, text="لینک گروه هنوز تنظیم نشده است.")
+        elif text.startswith("/help"):
+            await api.call("sendMessage", chat_id=uid, text="برای بازی و شرط‌بندی به گروه رسمی مراجعه کنید.")
+    if cb:
+        uid = cb.get("from", {}).get("id")
+        await api.call("answerCallbackQuery", callback_query_id=cb["id"])
+        if cb.get("data") == "child:games" and GAME_GROUP_LINK:
+            await api.call("sendMessage", chat_id=uid, text="🎮 بازی در گروه رسمی انجام می‌شود.", reply_markup=IK([B("👥 ورود به گروه", url=GAME_GROUP_LINK, style="success")]))
+
+async def rep_poll(bid, api, owner):
+    offset = 0
+    await api.call("deleteWebhook")
+    while True:
+        try:
+            updates = await api.call("getUpdates", offset=offset, timeout=40, allowed_updates=["message", "callback_query"])
+            for u in updates:
+                offset = u["update_id"] + 1
+                try: await rep_child_update(api, bid, owner, u)
+                except Exception: log.warning("rep update %s failed", bid)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("rep polling %s: %s", bid, str(e)[:120])
+            await asyncio.sleep(4)
+
+async def start_rep(bid):
+    bid = str(bid)
+    if bid in REP_RUN: return
+    rec = REPS[bid]
+    token = rep_token_decrypt(rec["owner"], bid, rec["enc"])
+    api = BotAPI(token)
+    await api.call("getMe")
+    task = asyncio.create_task(rep_poll(bid, api, rec["owner"]))
+    REP_RUN[bid] = {"api": api, "task": task}
+
+async def stop_rep(bid):
+    item = REP_RUN.pop(str(bid), None)
+    if item:
+        item["task"].cancel()
+        try: await item["task"]
+        except asyncio.CancelledError: pass
+        if item["api"].sess: await item["api"].sess.close()
+
+async def resume_reps():
+    for bid, rec in list(REPS.items()):
+        if rec.get("running"):
+            try: await start_rep(bid)
+            except Exception as e:
+                log.warning("representative bot %s restore failed: %s", bid, e)
+                rec["running"] = False; rep_store.mark()
+            await asyncio.sleep(0.5)
 
 async def dispatch(u):
     obj = u.get("message") or u.get("callback_query") or u.get("inline_query") or {}
@@ -2324,6 +2399,8 @@ async def resume_selfs():
             await asyncio.sleep(1.5)
 
 async def shutdown():
+    for bid in list(REP_RUN):
+        await stop_rep(bid)
     for uid in list(RUN):
         await RUN.pop(uid).stop()
     for s in JStore._all:
@@ -2348,6 +2425,7 @@ async def main():
     asyncio.create_task(flusher())
     asyncio.create_task(expiry_loop())
     asyncio.create_task(resume_selfs())
+    asyncio.create_task(resume_reps())
     task = asyncio.create_task(poll())
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
