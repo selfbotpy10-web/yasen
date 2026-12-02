@@ -980,8 +980,23 @@ async def send_join(uid, missing):
                IK(*rows))
 
 async def show_menu(uid):
-    await send(uid, "🌟 <b>به ربات سلف‌ساز خوش آمدید</b>\nاز دکمه‌های زیر استفاده کنید 👇",
-               main_kb(uid), photo=await ph_menu(uid))
+    text = (
+        "💎 <b>به NIRO خوش آمدید</b> 💎\n\n"
+        "✨ دنیای امکانات ویژه، مدیریت هوشمند و خدمات VIP!\n\n"
+        "👑 <b>NIRO | PREMIUM EXPERIENCE</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "💠 فعال‌سازی و مدیریت سلف\n"
+        "💎 مشاهده و افزایش موجودی الماس\n"
+        "🎁 دریافت الماس رایگان و دعوت دوستان\n"
+        "🎮 دسترسی به بازی‌ها و سرگرمی‌ها\n"
+        "🤖 مدیریت ربات‌های نمایندگی\n"
+        "⚙️ امکانات ویژه و حرفه‌ای\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        "🔐 امنیت، سرعت و امکانات هوشمند\n\n"
+        "🌟 برای شروع، یکی از دکمه‌های پنل زیر را انتخاب کنید.\n\n"
+        "<b>NIRO — فراتر از یک ربات!</b>"
+    )
+    await send(uid, text, main_kb(uid), photo=await ph_menu(uid))
 
 def self_status(uid):
     s = SELFS.get(str(uid))
