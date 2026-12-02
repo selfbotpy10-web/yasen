@@ -916,7 +916,7 @@ AUTH_ERRS = tuple(getattr(errors, n) for n in (
 
 M_ACT, M_ACC, M_MNG = "✅ فعالسازی سلف", "👤 حساب کاربری", "⚙️ مدیریت سلف"
 M_BUY, M_HELP, M_FREE, M_ADM = "💎 خرید الماس", "🆘 راهنما و پشتیبانی", "🎁 الماس رایگان", "👑 پنل مدیریت"
-M_GAMES, M_GROUP, M_REP = "🎮 بازی‌ها", "👥 گروه بازی", "🤖 دریافت نمایندگی ربات"
+M_GAMES, M_GROUP, M_REP = "🎮 بازی‌ها", "👥 گروه بازی", "🔗 اتصال ربات من"
 
 def main_kb(uid):
     rows = []
@@ -1151,76 +1151,74 @@ async def act_group(uid):
             [B("🔙 بازگشت", "u:back", "primary")]
         ))
 
+
 async def act_rep(uid):
     if REP_CHILD_MODE:
-        return await menu_send(uid, "⛔ دریافت نمایندگی در ربات‌های نمایندگی غیرفعال است.",
+        return await menu_send(uid, "⛔ اتصال ربات دیگر از این ربات غیرفعال است.",
                                IK([B("🔙 بازگشت", "u:back", "danger")]))
     owned = [r for r in REPS.values() if int(r.get("owner", 0)) == uid]
-    if owned:
-        rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}",
-                  f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
-        rows.append([B("➕ ساخت نمایندگی جدید", "u:rep:new", "success")])
-        rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
-        return await menu_send(uid, "🤖 <b>مدیریت ربات‌های نمایندگی شما</b>", IK(*rows))
-    bal = dia(uid)
-    if bal < REP_PRICE:
-        return await menu_send(uid,
-            f"🤖 <b>دریافت نمایندگی ربات</b>\n\nهزینه فعال‌سازی: <b>{REP_PRICE:,} الماس</b>\n"
-            f"موجودی شما: <b>{bal:,}</b>\n\nبرای دریافت نمایندگی ابتدا موجودی را تکمیل کنید.",
-            IK(
-                [B("💎 خرید الماس", "u:buy", "success")],
-                [B("🔙 بازگشت", "u:back", "danger")]
-            ))
-    await menu_send(uid,
-        f"🤖 <b>نمایندگی ربات</b>\n\nهزینه: <b>{REP_PRICE:,} الماس</b>\n"
-        "پس از تأیید توکن، هزینه کسر و ربات شما روی سرور اجرا می‌شود.\n"
-        "توکن را از BotFather بگیرید و ارسال کنید. <b>توکن را به هیچ شخص دیگری ندهید.</b>",
-        IK(
-            [B("✅ شروع ساخت ربات", "u:rep:new", "success")],
-            [B("🔙 بازگشت", "u:back", "danger")]
-        ))
+    rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}",
+               f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
+    rows.append([B("➕ اتصال ربات جدید", "u:rep:new", "success")])
+    rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
+    return await menu_send(uid,
+        "🔗 <b>اتصال ربات شخصی شما</b>\n\n"
+        "توکن ربات خود را از BotFather ارسال کنید. اطلاعات و موجودی ربات متصل‌شده مستقل خواهد بود.",
+        IK(*rows))
+
 
 async def rep_begin(uid):
     if REP_CHILD_MODE:
-        return await send(uid, "⛔ ساخت نمایندگی از این ربات غیرفعال است.", main_kb(uid))
-    if dia(uid) < REP_PRICE:
-        return await act_rep(uid)
+        return await send(uid, "⛔ اتصال ربات دیگر از این ربات غیرفعال است.", main_kb(uid))
     STEP[uid] = {"n": "rep_token"}
-    await send(uid, "🔐 توکن BotFather را ارسال کنید. پیام توکن پس از دریافت حذف می‌شود؛ توکن فقط رمزنگاری‌شده ذخیره خواهد شد.\nلغو: /cancel", main_kb(uid))
+    await send(uid,
+        "🔐 توکن ربات خود را از BotFather ارسال کنید.\n"
+        "پیام توکن پس از دریافت حذف می‌شود و توکن رمزنگاری‌شده ذخیره خواهد شد.\nلغو: /cancel",
+        main_kb(uid))
+
 
 async def rep_add_token(uid, m, text):
     STEP.pop(uid, None)
     await delete_msg(m)
     token = text.strip()
     if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", token):
-        return await send(uid, "❌ قالب توکن درست نیست. از BotFather توکن معتبر بگیرید و دوباره از منوی نمایندگی شروع کنید.", main_kb(uid))
+        return await send(uid, "❌ قالب توکن درست نیست. دوباره تلاش کنید.", main_kb(uid))
+
     test = BotAPI(token)
     try:
         me = await test.call("getMe")
     except Exception:
-        if test.sess:
-            await test.sess.close()
-        return await send(uid, "❌ توکن معتبر نیست یا تلگرام پاسخ نداد. توکن جدید را از BotFather بررسی کنید.", main_kb(uid))
+        return await send(uid, "❌ توکن معتبر نیست یا تلگرام پاسخ نداد.", main_kb(uid))
     finally:
         if test.sess and not test.sess.closed:
             await test.sess.close()
+
     bid = str(me["id"])
     if bid in REPS:
-        return await send(uid, "⚠️ این ربات قبلاً در سیستم ثبت شده است.", main_kb(uid))
-    if dia(uid) < REP_PRICE:
-        return await send(uid, "❌ موجودی شما در زمان تأیید کافی نیست؛ هیچ هزینه‌ای کسر نشد.", main_kb(uid))
-    REPS[bid] = {"id": bid, "owner": uid, "username": me.get("username", ""), "name": me.get("first_name", ""),
-                  "enc": rep_token_encrypt(uid, bid, token), "running": False, "created": now()}
-    add_dia(uid, -REP_PRICE)
-    rep_store.mark(); users_store.mark()
+        return await send(uid, "⚠️ این ربات قبلاً ثبت شده است.", main_kb(uid))
+
+    REPS[bid] = {
+        "id": bid, "owner": uid,
+        "username": me.get("username", ""),
+        "name": me.get("first_name", ""),
+        "enc": rep_token_encrypt(uid, bid, token),
+        "running": False, "created": now()
+    }
+    rep_store.mark()
+
     try:
         await start_rep(bid)
-        REPS[bid]["running"] = True; rep_store.mark()
-        result = "🟢 ربات ساخته شد و اجرا شد."
+        REPS[bid]["running"] = True
+        rep_store.mark()
+        result = "🟢 ربات متصل و اجرا شد."
     except Exception as e:
-        log.warning("rep start %s failed: %s", bid, e)
-        result = "🟡 ربات ثبت و توکن رمزنگاری شد، اما اجرا نشد؛ از پنل مدیریت ربات تلاش کنید."
-    await send(uid, f"🎉 <b>نمایندگی ثبت شد</b>\n🤖 @{h(me.get('username',''))}\n💎 {REP_PRICE:,} الماس کسر شد\n{result}", main_kb(uid))
+        log.warning("connected bot start %s failed: %s", bid, e)
+        result = "🟡 ربات ثبت شد، اما اجرا نشد."
+
+    await send(uid,
+        f"🎉 <b>اتصال ربات انجام شد</b>\n🤖 @{h(me.get('username',''))}\n"
+        f"{result}\n💎 هیچ الماسی کسر نشد.",
+        main_kb(uid))
 
 async def rep_panel(uid, bid):
     r = REPS.get(str(bid))
@@ -1469,7 +1467,7 @@ def adm_home():
         [B("📢 کانال‌های جوین اجباری", "a:fc", "primary")],
         [B("🎛 مدیریت دکمه‌های پنل", "a:pb", "primary")],
         [B("💎 الماس", "a:dm", "primary"), B("🚫 بن / آنبن", "a:ban", "primary")],
-        [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary"), B("🤖 مدیریت نمایندگی‌ها", "a:reps:0", "success")],
+        [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary")],
         [B("⚙️ تنظیمات", "a:st", "primary"), B("👥 ادمین‌ها", "a:ad", "primary")],
         [B("🔐 امنیت", "a:sec", "primary")],
         [B("❌ بستن", "a:close", "danger")])
@@ -2425,10 +2423,6 @@ async def on_group(m):
     frm = m.get("from") or {}
     if frm.get("is_bot") or not frm.get("id"):
         return
-    if REP_CHILD_MODE:
-        assigned_group = int(env("REP_GAME_GROUP_ID", "0") or 0)
-        if assigned_group and int(m.get("chat", {}).get("id", 0)) != assigned_group:
-            return
     text = norm(m.get("text"))
     if not text:
         return
