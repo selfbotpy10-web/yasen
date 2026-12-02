@@ -314,10 +314,10 @@ async def menu_send(uid, text, kb=None, photo=None):
                 **kw
             )
         return
-    except TgError as e:
+    except Exception as e:
         if "not modified" in str(e).lower():
             return
-        log.info("menu edit failed: %s", e)
+        log.warning("menu edit failed; sending new page: %s", e)
 
     return await send(uid, text, kb, photo)
 
@@ -1230,7 +1230,7 @@ async def rep_panel(uid, bid):
     kb = IK([B("⏹ توقف" if running else "▶️ اجرا", f"rep:{'stop' if running else 'start'}:{bid}", "danger" if running else "success")],
             [B("🗑 حذف از سیستم", f"rep:confirmdel:{bid}", "danger")],
             [B("🔙 بازگشت", "u:rep:list", "primary")])
-    await safe_send(uid, f"🤖 <b>@{h(r.get('display_username') or r.get('username',''))}</b>\n🆔 <code>{bid}</code>\nوضعیت: {'فعال 🟢' if running else 'خاموش 🔴'}\nتوکن ذخیره‌شده: رمزنگاری AES-256-GCM", kb)
+    await menu_send(uid, f"🤖 <b>@{h(r.get('display_username') or r.get('username',''))}</b>\n🆔 <code>{bid}</code>\nوضعیت: {'فعال 🟢' if running else 'خاموش 🔴'}\nتوکن ذخیره‌شده: رمزنگاری AES-256-GCM", kb)
 
 # کلیدهای منو با restyle ذخیره می‌شوند، چون متن دکمه‌ها هم همان‌طور ارسال می‌شود
 MENU_ACTIONS = {restyle(k): v for k, v in {
