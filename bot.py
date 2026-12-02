@@ -276,6 +276,8 @@ def ok_style(on):
 def onoff(v):
     return "روشن ✅" if v else "خاموش ❌"
 
+MENU_MSG = {}
+
 async def send(chat, text, kb=None, photo=None):
     if photo:
         try:
@@ -285,6 +287,39 @@ async def send(chat, text, kb=None, photo=None):
             log.warning("sendPhoto failed: %s", e)
     return await bot.call("sendMessage", chat_id=chat, text=text, parse_mode="HTML",
                           reply_markup=kb, link_preview_options={"is_disabled": True})
+
+
+async def menu_send(uid, text, kb=None, photo=None):
+    msg = MENU_MSG.get(uid)
+    if not msg:
+        return await send(uid, text, kb, photo)
+
+    chat_id = msg["chat"]["id"]
+    message_id = msg["message_id"]
+    kw = {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "parse_mode": "HTML",
+        "reply_markup": kb
+    }
+
+    try:
+        if msg.get("photo"):
+            await bot.call("editMessageCaption", caption=text, **kw)
+        else:
+            await bot.call(
+                "editMessageText",
+                text=text,
+                link_preview_options={"is_disabled": True},
+                **kw
+            )
+        return
+    except TgError as e:
+        if "not modified" in str(e).lower():
+            return
+        log.info("menu edit failed: %s", e)
+
+    return await send(uid, text, kb, photo)
 
 async def safe_send(chat, text, kb=None):
     try:
@@ -1011,8 +1046,10 @@ async def act_account(uid):
     phone = SELFS.get(str(uid), {}).get("phone", "—")
     t = (f"👤 <b>حساب کاربری</b>\n\n🆔 آیدی : <code>{uid}</code>\n📱 شماره : {h(phone)}\n"
          f"💎 موجودی : <b>{u['d']}</b> الماس\n⏳ سلف : {self_status(uid)}")
-    await send(uid, t, IK([B("💎 انتقال الماس", "u:tr", "primary")], [B("🔙 بازگشت", "u:back", "danger")]),
-               photo=await ph_menu(uid))
+    await menu_send(uid, t, IK(
+        [B("💎 انتقال الماس", "u:tr", "primary")],
+        [B("🔙 بازگشت", "u:back", "danger")]
+    ))
 
 async def act_activate(uid):
     u, meta, cost = USERS[str(uid)], SELFS.get(str(uid)), CFG["cost"]
@@ -1020,10 +1057,10 @@ async def act_activate(uid):
         if uid not in RUN:
             ok, err = await start_self(uid)
             if not ok:
-                return await send(uid, "❌ " + err, main_kb(uid))
-        return await send(uid, f"✅ سلف شما فعال است.\n⏳ {fmt_remaining(meta['expire'])}\nدر Saved Messages بنویسید: <b>پنل</b>", main_kb(uid))
+                return await menu_send(uid, "❌ " + err, main_kb(uid))
+        return await menu_send(uid, f"✅ سلف شما فعال است.\n⏳ {fmt_remaining(meta['expire'])}\nدر Saved Messages بنویسید: <b>پنل</b>", main_kb(uid))
     if u["d"] < cost:
-        return await send(uid, f"❌ موجودی کافی نیست. هزینه: <b>{cost}</b> الماس | موجودی: <b>{u['d']}</b>",
+        return await menu_send(uid, f"❌ موجودی کافی نیست. هزینه: <b>{cost}</b> الماس | موجودی: <b>{u['d']}</b>",
                           IK([B("💎 خرید الماس", "u:buy", "primary"), B("🎁 الماس رایگان", "u:free", "success")]))
     if meta and vault.exists(uid):
         return await send(uid, f"♻️ سشن شما ذخیره است. با <b>{cost}</b> الماس سلف دوباره فعال شود؟",
@@ -1037,69 +1074,95 @@ async def act_activate(uid):
 async def act_manage(uid):
     meta = SELFS.get(str(uid))
     if not meta:
-        return await send(uid, "سلفی ندارید. ابتدا «فعالسازی سلف» را بزنید.", main_kb(uid))
+        return await menu_send(uid, "سلفی ندارید. ابتدا «فعالسازی سلف» را بزنید.",
+                               IK([B("🔙 بازگشت", "u:back", "danger")]))
     run = uid in RUN
-    await send(uid, f"⚙️ <b>مدیریت سلف</b>\n📱 {h(meta.get('phone', '—'))}\n⏳ {self_status(uid)}",
-               IK([B("⏹ خاموش کردن" if run else "▶️ روشن کردن", "u:s:" + ("off" if run else "on"), "danger" if run else "success"),
-                   B("🔄 ری‌استارت", "u:s:rs", "primary")],
-                  [B(f"♻️ تمدید ({CFG['cost']} 💎)", "u:s:rn", "success")],
-                  [B("📖 راهنما", "u:s:help", "primary"), B("🗑 حذف سلف", "u:s:del", "danger")]))
+    await menu_send(uid, f"⚙️ <b>مدیریت سلف</b>\n📱 {h(meta.get('phone', '—'))}\n⏳ {self_status(uid)}",
+        IK(
+            [B("⏹ خاموش کردن" if run else "▶️ روشن کردن",
+               "u:s:" + ("off" if run else "on"),
+               "danger" if run else "success")],
+            [B("🔄 ری‌استارت", "u:s:rs", "primary"),
+             B(f"♻️ تمدید ({CFG['cost']} 💎)", "u:s:rn", "success")],
+            [B("📖 راهنما", "u:s:help", "primary"),
+             B("🗑 حذف سلف", "u:s:del", "danger")],
+            [B("🔙 بازگشت", "u:back", "danger")]
+        ))
 
 async def act_buy(uid):
-    await send(uid, CFG["buy_text"], IK([B("📤 ارسال رسید پرداخت", "u:rcpt", "success")],
-                                         *([[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else [])),
-               photo=await ph_menu(uid))
+    rows = [[B("📤 ارسال رسید پرداخت", "u:rcpt", "success")]]
+    if CFG["support"]:
+        rows.append([B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")])
+    rows.append([B("🔙 بازگشت", "u:back", "danger")])
+    await menu_send(uid, CFG["buy_text"], IK(*rows))
 
 async def act_help(uid):
-    rows = [[B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")]] if CFG["support"] else []
-    await send(uid, CFG["help_text"], IK(*rows) if rows else None, photo=await ph_menu(uid))
+    rows = []
+    if CFG["support"]:
+        rows.append([B("🛟 پشتیبانی", url=f"https://t.me/{CFG['support']}", style="primary")])
+    rows.append([B("🔙 بازگشت", "u:back", "danger")])
+    await menu_send(uid, CFG["help_text"], IK(*rows))
 
 async def act_free(uid):
     u = USERS[str(uid)]
     link = f"https://t.me/{BOT['username']}?start=ref_{uid}"
-    await send(uid, f"🎁 <b>الماس رایگان</b>\n\nبا هر دعوت <b>{CFG['ref_reward']}</b> الماس بگیرید.\n"
-                    f"👥 دعوت‌های شما: {u['refs']}\n🔗 لینک شما:\n<code>{link}</code>",
-               IK([B(f"🎁 جایزه روزانه ({CFG['daily']} 💎)", "u:daily", "success")]), photo=await ph_menu(uid))
+    await menu_send(uid,
+        f"🎁 <b>الماس رایگان</b>\n\nبا هر دعوت <b>{CFG['ref_reward']}</b> الماس بگیرید.\n"
+        f"👥 دعوت‌های شما: {u['refs']}\n🔗 لینک شما:\n<code>{link}</code>",
+        IK(
+            [B(f"🎁 جایزه روزانه ({CFG['daily']} 💎)", "u:daily", "success")],
+            [B("🔙 بازگشت", "u:back", "danger")]
+        ))
 
 async def act_games(uid):
     rows = []
     if GAME_GROUP_LINK:
         rows.append([B("🎲 ورود به گروه و بازی شرطی", url=GAME_GROUP_LINK, style="success")])
     rows.append([B("📋 قوانین بازی", "u:games:rules", "primary")])
-    rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
-    await send(uid, "🎮 <b>بخش بازی‌های NIRO</b>\n\nدر گروه رسمی می‌توانید بازی شرطی و مینی‌گیم‌های تاس، سنگ‌کاغذقیچی، حدس عدد و دوز را انجام دهید. دستورها: تاس 20، سنگ 20، حدس 20، دوز 20 و بازی‌ها برای دیدن قوانین.", IK(*rows), photo=await ph_menu(uid))
+    rows.append([B("🔙 بازگشت", "u:back", "danger")])
+    await menu_send(uid,
+        "🎮 <b>بخش بازی‌های NIRO</b>\n\nدر گروه رسمی می‌توانید بازی شرطی و مینی‌گیم‌های تاس، سنگ‌کاغذقیچی، حدس عدد و دوز را انجام دهید. دستورها: تاس 20، سنگ 20، حدس 20، دوز 20 و بازی‌ها برای دیدن قوانین.",
+        IK(*rows))
 
 async def act_group(uid):
     if not GAME_GROUP_LINK:
-        return await send(uid, "⚠️ لینک گروه هنوز در تنظیمات Railway ثبت نشده است. متغیر GAME_GROUP_LINK را اضافه کنید.", main_kb(uid))
-    await send(uid, "👥 <b>گروه رسمی بازی</b>\nبرای ورود روی دکمه زیر بزنید.", IK([B("🚪 ورود به گروه بازی", url=GAME_GROUP_LINK, style="success")], [B("🔙 بازگشت", "u:back", "primary")]))
-
-REP_PRICE = 500_000
-
-def rep_token_encrypt(owner, bot_id, token):
-    nonce = os.urandom(12)
-    aad = f"rep:{owner}:{bot_id}".encode()
-    encrypted = vault.aes.encrypt(nonce, token.encode(), aad)
-    return (nonce + encrypted).hex()
-
-def rep_token_decrypt(owner, bot_id, blob):
-    raw = bytes.fromhex(blob)
-    aad = f"rep:{owner}:{bot_id}".encode()
-    return vault.aes.decrypt(raw[:12], raw[12:], aad).decode()
+        return await menu_send(uid,
+            "⚠️ لینک گروه هنوز در تنظیمات Railway ثبت نشده است.",
+            IK([B("🔙 بازگشت", "u:back", "danger")]))
+    await menu_send(uid, "👥 <b>گروه رسمی بازی</b>\nبرای ورود روی دکمه زیر بزنید.",
+        IK(
+            [B("🚪 ورود به گروه بازی", url=GAME_GROUP_LINK, style="success")],
+            [B("🔙 بازگشت", "u:back", "primary")]
+        ))
 
 async def act_rep(uid):
     if REP_CHILD_MODE:
-        return await send(uid, "⛔ دریافت نمایندگی در ربات‌های نمایندگی غیرفعال است.", main_kb(uid))
+        return await menu_send(uid, "⛔ دریافت نمایندگی در ربات‌های نمایندگی غیرفعال است.",
+                               IK([B("🔙 بازگشت", "u:back", "danger")]))
     owned = [r for r in REPS.values() if int(r.get("owner", 0)) == uid]
     if owned:
-        rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}", f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
+        rows = [[B(f"🤖 @{r.get('username','bot')} • {'فعال 🟢' if r.get('running') else 'خاموش 🔴'}",
+                  f"rep:m:{r['id']}", "primary")] for r in owned[:8]]
         rows.append([B("➕ ساخت نمایندگی جدید", "u:rep:new", "success")])
         rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
-        return await send(uid, "🤖 <b>مدیریت ربات‌های نمایندگی شما</b>", IK(*rows))
+        return await menu_send(uid, "🤖 <b>مدیریت ربات‌های نمایندگی شما</b>", IK(*rows))
     bal = dia(uid)
     if bal < REP_PRICE:
-        return await send(uid, f"🤖 <b>دریافت نمایندگی ربات</b>\n\nهزینه فعال‌سازی: <b>{REP_PRICE:,} الماس</b>\nموجودی شما: <b>{bal:,}</b>\n\nبرای دریافت نمایندگی ابتدا موجودی را تکمیل کنید.", IK([B("💎 خرید الماس", "u:buy", "success")], [B("🔙 بازگشت", "u:back", "primary")]))
-    await send(uid, f"🤖 <b>نمایندگی ربات</b>\n\nهزینه: <b>{REP_PRICE:,} الماس</b>\nپس از تأیید توکن، هزینه کسر و ربات شما روی سرور اجرا می‌شود.\n\nتوکن را از BotFather بگیرید و ارسال کنید. <b>توکن را به هیچ شخص دیگری ندهید.</b>", IK([B("✅ شروع ساخت ربات", "u:rep:new", "success")], [B("🔙 بازگشت", "u:back", "danger")]))
+        return await menu_send(uid,
+            f"🤖 <b>دریافت نمایندگی ربات</b>\n\nهزینه فعال‌سازی: <b>{REP_PRICE:,} الماس</b>\n"
+            f"موجودی شما: <b>{bal:,}</b>\n\nبرای دریافت نمایندگی ابتدا موجودی را تکمیل کنید.",
+            IK(
+                [B("💎 خرید الماس", "u:buy", "success")],
+                [B("🔙 بازگشت", "u:back", "danger")]
+            ))
+    await menu_send(uid,
+        f"🤖 <b>نمایندگی ربات</b>\n\nهزینه: <b>{REP_PRICE:,} الماس</b>\n"
+        "پس از تأیید توکن، هزینه کسر و ربات شما روی سرور اجرا می‌شود.\n"
+        "توکن را از BotFather بگیرید و ارسال کنید. <b>توکن را به هیچ شخص دیگری ندهید.</b>",
+        IK(
+            [B("✅ شروع ساخت ربات", "u:rep:new", "success")],
+            [B("🔙 بازگشت", "u:back", "danger")]
+        ))
 
 async def rep_begin(uid):
     if REP_CHILD_MODE:
@@ -1301,8 +1364,11 @@ async def user_cb(cb, uid, parts):
         return await send(chat, "📜 <b>قوانین بازی</b>\nشرط فقط با موجودی کافی ثبت می‌شود. برای مشاهده و انجام بازی به گروه رسمی مراجعه کنید.", IK([B("👥 گروه بازی", url=GAME_GROUP_LINK, style="success")]) if GAME_GROUP_LINK else None)
     if act == "back" or act == "cancel":
         STEP.pop(uid, None)
-        await delete_msg(msg)
-        return await show_menu(uid)
+        return await menu_send(
+            uid,
+            "🌟 <b>به ربات سلف‌ساز خوش آمدید</b>\nاز دکمه‌های زیر استفاده کنید 👇",
+            main_kb(uid)
+        )
     if act == "chk":
         if not await missing_chans(uid):
             await delete_msg(msg)
@@ -2532,6 +2598,7 @@ async def on_cb(cb):
     if not cb.get("message"):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
     ensure_user(cb["from"])
+    MENU_MSG[uid] = cb["message"]
     parts = data.split(":")
     if USERS[str(uid)]["ban"] and not is_admin(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
