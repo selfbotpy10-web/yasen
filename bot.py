@@ -886,15 +886,21 @@ def main_kb(uid):
     rows = []
     if not REP_CHILD_MODE and WEBAPP_URL:
         rows.append([{"text": "✨ باز کردن NIRO Mini App", "web_app": {"url": WEBAPP_URL}}])
-    rows += [[B(M_ACT, style="success")],
-            [B(M_ACC, style="primary"), B(M_MNG, style="primary")],
-            [B(M_BUY, style="primary")],
-            [B(M_HELP, style="primary"), B(M_FREE, style="primary")],
-            [B(M_GAMES, style="success"), B(M_GROUP, style="primary")]]
+
+    rows += [
+        [B(M_ACT, "m:activate", "success")],
+        [B(M_ACC, "m:account", "primary"), B(M_MNG, "m:manage", "primary")],
+        [B(M_BUY, "m:buy", "primary")],
+        [B(M_HELP, "m:help", "primary"), B(M_FREE, "m:free", "primary")],
+        [B(M_GAMES, "m:games", "success"), B(M_GROUP, "m:group", "primary")]
+    ]
+
     if not REP_CHILD_MODE:
-        rows.append([B(M_REP, style="success")])
+        rows.append([B(M_REP, "m:rep", "success")])
+
     if is_admin(uid):
-        rows.append([B(M_ADM, style="danger")])
+        rows.append([B(M_ADM, "m:admin", "danger")])
+
     return IK(*rows)
 
 def ensure_user(frm, ref=None):
@@ -2529,6 +2535,43 @@ async def on_cb(cb):
     parts = data.split(":")
     if USERS[str(uid)]["ban"] and not is_admin(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+
+    if parts[0] == "m":
+        actions = {
+            "activate": act_activate,
+            "account": act_account,
+            "manage": act_manage,
+            "buy": act_buy,
+            "help": act_help,
+            "free": act_free,
+            "games": act_games,
+            "group": act_group,
+            "rep": act_rep,
+        }
+
+        if len(parts) != 2:
+            return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+
+        if parts[1] == "admin":
+            if not is_admin(uid):
+                return await bot.call(
+                    "answerCallbackQuery",
+                    callback_query_id=cb["id"],
+                    text="⛔ فقط مدیر",
+                    show_alert=True
+                )
+            await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+            return await admin_home(uid)
+
+        action = actions.get(parts[1])
+        if not action:
+            return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+
+        await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+        STEP.pop(uid, None)
+        await cleanup_temp(uid)
+        return await action(uid)
+
     if parts[0] == "rep":
         await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
         if len(parts) >= 3:
