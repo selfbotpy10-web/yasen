@@ -2451,8 +2451,6 @@ async def on_msg(m):
         return
     text = (m.get("text") or "").strip()
 
-    if text.startswith("/start") or text == "/menu":
-        await remove_reply_keyboard(uid)
 
     ref = None
     if text.startswith("/start"):
