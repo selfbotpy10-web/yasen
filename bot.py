@@ -292,6 +292,25 @@ async def safe_send(chat, text, kb=None):
     except Exception as e:
         log.info("safe_send %s failed: %s", chat, e)
 
+
+async def remove_reply_keyboard(chat):
+    """بستن کیبورد معمولی تلگرام قبل از نمایش منوی شیشه‌ای."""
+    try:
+        msg = await bot.call(
+            "sendMessage",
+            chat_id=chat,
+            text="\u2063",
+            reply_markup={"remove_keyboard": True}
+        )
+        if msg and msg.get("message_id"):
+            await bot.call(
+                "deleteMessage",
+                chat_id=chat,
+                message_id=msg["message_id"]
+            )
+    except Exception as e:
+        log.info("remove keyboard %s failed: %s", chat, e)
+
 def fmt_remaining(ts):
     left = ts - now()
     if left <= 0:
@@ -876,7 +895,7 @@ def main_kb(uid):
         rows.append([B(M_REP, style="success")])
     if is_admin(uid):
         rows.append([B(M_ADM, style="danger")])
-    return RK(*rows)
+    return IK(*rows)
 
 def ensure_user(frm, ref=None):
     k = str(frm["id"])
@@ -2431,6 +2450,10 @@ async def on_msg(m):
     if frm.get("is_bot"):
         return
     text = (m.get("text") or "").strip()
+
+    if text.startswith("/start") or text == "/menu":
+        await remove_reply_keyboard(uid)
+
     ref = None
     if text.startswith("/start"):
         p = text.split()
