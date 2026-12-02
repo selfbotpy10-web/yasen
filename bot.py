@@ -32,6 +32,7 @@ def env(k, d=""):
 
 BOT_TOKEN = env("BOT_TOKEN")
 REP_CHILD_MODE = env("NIRO_REP_CHILD", "0") == "1"
+REP_PRICE = 50000
 API_ID = int(env("API_ID") or 0)
 API_HASH = env("API_HASH")
 ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS"))}
