@@ -124,6 +124,7 @@ footer{text-align:center;color:#75668f;font-size:11px;padding:24px 10px}
 .featureline small{display:block;color:var(--muted);font-size:11px}
 .hidden{display:none!important}
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 
@@ -133,6 +134,7 @@ footer{text-align:center;color:#75668f;font-size:11px;padding:24px 10px}
   <div><h1>NIRO SELF</h1><small>پنل مدیریت حساب</small></div>
  </div>
  <button class="headerbtn" onclick="openModal('about')">ⓘ درباره</button>
+ <button class="headerbtn" id="agencyNavBtn" onclick="loadAgency()">♛ نمایندگی</button>
 </header>
 
 <main>
@@ -199,6 +201,43 @@ footer{text-align:center;color:#75668f;font-size:11px;padding:24px 10px}
   <button class="action" onclick="refreshUI()">🔄 بروزرسانی پنل</button>
   <button class="action red" onclick="disconnect()">⛔ قطع اتصال</button>
  </div>
+</section>
+
+
+<section id="agencySection" class="hidden" style="margin-top:22px">
+ <div class="sectiontitle"><h3>♛ مرکز نمایندگی NIRO</h3><small>ثبت و مدیریت ربات‌های مستقل</small></div>
+ <div class="notice" style="margin-bottom:14px">توکن ربات فقط برای اعتبارسنجی و راه‌اندازی امن به سرور ارسال می‌شود. آن را در اختیار دیگران قرار ندهید.</div>
+
+ <div class="tile" style="display:block;text-align:right;margin-bottom:14px">
+  <h4>＋ ثبت ربات جدید</h4>
+  <p>توکن رباتی را که از BotFather دریافت کرده‌اید وارد کنید.</p>
+  <input id="agencyToken" type="password" autocomplete="off" placeholder="توکن ربات" style="width:100%;margin:10px 0;padding:13px;border-radius:12px;background:#0d0719;color:white;border:1px solid #6c35a4;direction:ltr">
+  <button class="primary" id="agencyRegisterBtn" onclick="registerAgencyBot()">ثبت درخواست نمایندگی</button>
+ </div>
+
+ <div class="tile" style="display:block;text-align:right;margin-bottom:14px">
+  <h4>📋 ربات‌های من</h4>
+  <div id="agencyMine">برای مشاهده وضعیت، بروزرسانی را بزنید.</div>
+  <button class="action" onclick="loadAgency()">🔄 بروزرسانی وضعیت</button>
+ </div>
+
+ <div id="agencyOwnerPanel" class="hidden">
+  <div class="sectiontitle"><h3>🛡 مدیریت مالک اصلی</h3><small>مدیریت درخواست‌ها و قیمت نمایندگی</small></div>
+  <div class="tile" style="display:block;text-align:right;margin-bottom:14px">
+   <h4>⚙️ تنظیم قیمت نمایندگی</h4>
+   <label style="display:block;margin:12px 0"><input type="checkbox" id="agencyPriceEnabled"> فعال بودن نمایش قیمت نمایندگی</label>
+   <input id="agencyPrice" type="number" min="0" max="100000000" placeholder="قیمت به الماس" style="width:100%;padding:12px;border-radius:12px;background:#0d0719;color:white;border:1px solid #6c35a4">
+   <input id="agencyCurrency" type="text" maxlength="20" value="تومان" placeholder="واحد پول" style="width:100%;margin:9px 0;padding:12px;border-radius:12px;background:#0d0719;color:white;border:1px solid #6c35a4">
+   <button class="primary" onclick="saveAgencySettings()">ذخیره تنظیمات قیمت</button>
+   <p class="notice" style="margin-top:12px">پرداخت خودکار و کسر الماس فعلاً غیرفعال است.</p>
+  </div>
+  <div class="tile" style="display:block;text-align:right">
+   <h4>👑 درخواست‌های نمایندگی</h4>
+   <div id="agencyAdminList">در حال دریافت اطلاعات...</div>
+   <button class="action" onclick="loadAgencyAdmin()">بروزرسانی فهرست</button>
+  </div>
+ </div>
+ <p id="agencyMessage" class="notice hidden" style="margin-top:12px"></p>
 </section>
 
 <footer>NIRO SELF • Personal Account Panel<br>نسخه نمایشی رابط کاربری</footer>
@@ -288,6 +327,186 @@ function disconnect(){
   document.getElementById('profileStatus').textContent='● حساب هنوز متصل نشده';
  }
 }
+// ================= AGENCY MINI APP =================
+const agencyTenantId = new URLSearchParams(location.search).get("tenant_id") || "";
+const agencySection = document.getElementById("agencySection");
+const agencyNavBtn = document.getElementById("agencyNavBtn");
+
+if (agencyTenantId && agencyNavBtn) agencyNavBtn.classList.add("hidden");
+
+if (window.Telegram && window.Telegram.WebApp) {
+  try {
+    Telegram.WebApp.ready();
+    Telegram.WebApp.expand();
+  } catch (_) {}
+}
+
+function agencyEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[ch]);
+}
+
+function agencyMessage(message, isError=false) {
+  const el = document.getElementById("agencyMessage");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden");
+  el.style.borderColor = isError ? "#ff527b" : "#37ed82";
+}
+
+async function agencyFetch(path, options={}) {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const initData = tg ? tg.initData : "";
+  if (!initData) throw new Error("این بخش را از داخل Mini App تلگرام باز کنید.");
+
+  const headers = {
+    "Authorization": "tma " + initData,
+    ...(options.headers || {})
+  };
+  if (options.body) headers["Content-Type"] = "application/json";
+
+  const response = await fetch(path, {...options, headers});
+  let data = {};
+  try { data = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    throw new Error(data.detail || data.message || ("خطای سرور: " + response.status));
+  }
+  return data;
+}
+
+function agencyStatus(status) {
+  return ({
+    pending:"در انتظار تأیید",
+    active:"فعال",
+    suspended:"تعلیق‌شده",
+    stopped:"متوقف‌شده",
+    rejected:"ردشده"
+  })[status] || status || "نامشخص";
+}
+
+async function loadAgency() {
+  if (agencyTenantId) return;
+  agencySection.classList.remove("hidden");
+  agencySection.scrollIntoView({behavior:"smooth", block:"start"});
+
+  const mine = document.getElementById("agencyMine");
+  mine.textContent = "در حال دریافت اطلاعات...";
+  try {
+    const data = await agencyFetch("/api/agency/mine");
+    const items = data.items || [];
+    mine.innerHTML = items.length ? items.map(bot => `
+      <div class="featureline">
+        <div><b>${agencyEscape(bot.bot_name || bot.bot_id)}</b>
+        <small>@${agencyEscape(bot.bot_username || "بدون نام کاربری")} · ${agencyEscape(bot.bot_id)}</small></div>
+        <small>${agencyEscape(agencyStatus(bot.status))}</small>
+      </div>`).join("") : "<p>هنوز رباتی ثبت نکرده‌اید.</p>";
+    await loadAgencyAdmin();
+  } catch (error) {
+    mine.textContent = error.message;
+    agencyMessage(error.message, true);
+  }
+}
+
+async function registerAgencyBot() {
+  const input = document.getElementById("agencyToken");
+  const button = document.getElementById("agencyRegisterBtn");
+  const token = input.value.trim();
+  if (!token) return agencyMessage("توکن ربات را وارد کنید.", true);
+
+  button.disabled = true;
+  button.textContent = "در حال ثبت...";
+  try {
+    const data = await agencyFetch("/api/agency/register", {
+      method:"POST",
+      body:JSON.stringify({token})
+    });
+    input.value = "";
+    agencyMessage(data.message || "درخواست ثبت شد.");
+    await loadAgency();
+  } catch (error) {
+    agencyMessage(error.message, true);
+  } finally {
+    input.value = "";
+    button.disabled = false;
+    button.textContent = "ثبت درخواست نمایندگی";
+  }
+}
+
+async function loadAgencyAdmin() {
+  const panel = document.getElementById("agencyOwnerPanel");
+  const list = document.getElementById("agencyAdminList");
+  try {
+    const data = await agencyFetch("/api/agency/admin/list");
+    panel.classList.remove("hidden");
+    const items = data.items || [];
+    list.innerHTML = items.length ? items.map(bot => `
+      <div style="border-bottom:1px solid #49305e;padding:13px 0">
+        <b>${agencyEscape(bot.bot_name || "ربات بدون نام")}</b>
+        <small style="display:block;direction:ltr">@${agencyEscape(bot.bot_username || "unknown")}</small>
+        <small style="display:block">شناسه ربات: ${agencyEscape(bot.bot_id)} · مالک: ${agencyEscape(bot.owner_id)}</small>
+        <p>وضعیت: ${agencyEscape(agencyStatus(bot.status))}</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${bot.status !== "active" ? `<button class="action" onclick="agencyAction(${Number(bot.bot_id)},'approve')">تأیید و فعال‌سازی</button>` : ""}
+          ${bot.status !== "suspended" ? `<button class="action" onclick="agencyAction(${Number(bot.bot_id)},'suspend')">تعلیق</button>` : ""}
+          ${bot.status !== "stopped" ? `<button class="action" onclick="agencyAction(${Number(bot.bot_id)},'stop')">توقف</button>` : ""}
+          ${bot.status !== "rejected" ? `<button class="action red" onclick="agencyAction(${Number(bot.bot_id)},'reject')">رد درخواست</button>` : ""}
+        </div>
+      </div>`).join("") : "<p>هنوز درخواستی ثبت نشده است.</p>";
+    await loadAgencyPrice();
+  } catch (error) {
+    panel.classList.add("hidden");
+    if (!error.message.includes("403")) agencyMessage(error.message, true);
+  }
+}
+
+async function agencyAction(botId, action) {
+  if (!confirm("از انجام این عملیات اطمینان دارید؟")) return;
+  try {
+    await agencyFetch("/api/agency/admin/action", {
+      method:"POST",
+      body:JSON.stringify({bot_id:botId, action})
+    });
+    agencyMessage("وضعیت نماینده تغییر کرد.");
+    await loadAgency();
+  } catch (error) {
+    agencyMessage(error.message, true);
+  }
+}
+
+async function loadAgencyPrice() {
+  try {
+    const data = await agencyFetch("/api/agency/admin/settings");
+    document.getElementById("agencyPriceEnabled").checked = !!data.activation_enabled;
+    document.getElementById("agencyPrice").value = data.activation_price_diamonds ?? 0;
+    document.getElementById("agencyCurrency").value = data.currency || "تومان";
+  } catch (_) {}
+}
+
+async function saveAgencySettings() {
+  const price = Number(document.getElementById("agencyPrice").value);
+  const currency = document.getElementById("agencyCurrency").value.trim();
+  if (!Number.isInteger(price) || price < 0 || price > 100000000)
+    return agencyMessage("قیمت باید عدد صحیح بین صفر تا ۱۰۰ میلیون باشد.", true);
+  if (!currency) return agencyMessage("واحد پول را وارد کنید.", true);
+
+  try {
+    const data = await agencyFetch("/api/agency/admin/settings", {
+      method:"POST",
+      body:JSON.stringify({
+        activation_enabled:document.getElementById("agencyPriceEnabled").checked,
+        activation_price_diamonds:price,
+        currency
+      })
+    });
+    agencyMessage(data.message + " پرداخت خودکار همچنان غیرفعال است.");
+  } catch (error) {
+    agencyMessage(error.message, true);
+  }
+}
+// =============== END AGENCY MINI APP ===============
+
 </script>
 </body>
 </html>
