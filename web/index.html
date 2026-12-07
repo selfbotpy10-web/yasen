@@ -1,6 +1,6 @@
 <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#090914"><title>NIRO • Control</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
-:root{--bg:#080812;--panel:#111122;--panel2:#17172b;--line:#292943;--muted:#9898b8;--text:#f5f4ff;--purple:#8b5cf6;--pink:#e879f9;--cyan:#67e8f9;--gold:#f6c76b;--green:#5ee6b0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#352064 0,transparent 38%),radial-gradient(ellipse at -10% 35%,#102c46 0,transparent 30%),var(--bg);color:var(--text);font-family:Vazirmatn,system-ui,sans-serif;min-height:100vh;padding-bottom:100px}.wrap{max-width:540px;margin:auto;padding:18px 16px 26px}.top{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 22px}.brand{display:flex;align-items:center;gap:10px}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#5b21b6 65%,#312e81);display:grid;place-items:center;box-shadow:0 8px 30px #8b5cf655;font-size:23px}.brand b{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.6px}.live{font-size:11px;color:var(--green);background:#12382e;border:1px solid #27634e;padding:7px 10px;border-radius:20px}.hero{position:relative;overflow:hidden;border:1px solid #6550a3aa;border-radius:27px;padding:22px;background:linear-gradient(120deg,#29184d 0%,#17152f 53%,#10293a 100%);box-shadow:0 18px 55px #0008}.hero:after{content:'✦';position:absolute;font-size:150px;color:#ffffff0a;left:12px;top:-32px}.eyebrow{color:#d7c6ff;font-size:11px}.hello{font-size:23px;font-weight:800;margin:5px 0 17px}.balance-label{font-size:12px;color:#c4b5fd}.balance{font-size:35px;font-weight:900;letter-spacing:.3px;margin:0 0 4px}.diamond{color:var(--cyan)}.hero-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:11px;color:#d2c9ef}.pill{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:7px 11px}.section-head{display:flex;align-items:center;justify-content:space-between;margin:23px 3px 12px}.section-head b{font-size:15px}.section-head span{font-size:11px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat,.tile,.panel{background:linear-gradient(145deg,#17172a,#10101d);border:1px solid var(--line);border-radius:18px;padding:14px}.stat .ico{font-size:18px}.stat b{display:block;font-size:17px;margin-top:7px}.stat small{color:var(--muted);font-size:10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tile{min-height:112px;text-align:right;cursor:pointer;color:var(--text);font:inherit;transition:.18s}.tile:active,.nav button:active,.action:active{transform:scale(.97)}.tile .ico{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:#8b5cf622;color:#c4b5fd;font-size:19px;margin-bottom:10px}.tile b{font-size:13px;display:block}.tile small{color:var(--muted);font-size:10px}.panel{margin-top:10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.muted{color:var(--muted);font-size:11px}.action{border:0;border-radius:13px;padding:12px 15px;background:linear-gradient(110deg,#8b5cf6,#6d45d6);color:white;font:700 12px Vazirmatn;cursor:pointer;box-shadow:0 7px 22px #8b5cf633}.action.secondary{background:#24243b;border:1px solid #3a3a59;box-shadow:none}.action:disabled{opacity:.45;cursor:not-allowed}.nav{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#0b0b17ed;backdrop-filter:blur(18px);border-top:1px solid #292943;padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center}.navin{width:100%;max-width:540px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.nav button{background:transparent;border:0;color:#8989a8;font:500 10px Vazirmatn;padding:7px 2px;border-radius:12px;cursor:pointer}.nav button span{display:block;font-size:19px;margin-bottom:2px}.nav button.active{color:#c4b5fd;background:#8b5cf61b}.page{display:none}.page.active{display:block}.profile{display:flex;align-items:center;gap:13px}.avatar{width:58px;height:58px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#8b5cf6,#164e63);display:grid;place-items:center;font-size:24px}.listitem{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #292943}.listitem:last-child{border:0}.toast{position:fixed;top:15px;left:50%;transform:translate(-50%,-140%);background:#24243b;border:1px solid #555579;border-radius:14px;padding:11px 16px;font-size:12px;z-index:30;transition:.25s;max-width:90%;text-align:center}.toast.show{transform:translate(-50%,0)}.loading{opacity:.6;pointer-events:none}.error{color:#fda4af}.tag{font-size:10px;color:var(--cyan);background:#164e6338;padding:5px 8px;border-radius:9px}.empty{text-align:center;color:var(--muted);font-size:12px;padding:24px 8px}.subhead{font-size:12px;color:#c4b5fd;margin:2px 0 10px}.linkbox{direction:ltr;word-break:break-all;background:#0b0b17;border:1px dashed #555579;border-radius:12px;padding:11px;font-size:11px;color:#d7c6ff;margin:10px 0}
+:root{--bg:#080812;--panel:#111122;--panel2:#17172b;--line:#292943;--muted:#9898b8;--text:#f5f4ff;--purple:#8b5cf6;--pink:#e879f9;--cyan:#67e8f9;--gold:#f6c76b;--green:#5ee6b0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#352064 0,transparent 38%),radial-gradient(ellipse at -10% 35%,#102c46 0,transparent 30%),var(--bg);color:var(--text);font-family:Vazirmatn,system-ui,sans-serif;min-height:100vh;padding-bottom:100px}.wrap{max-width:540px;margin:auto;padding:18px 16px 26px}.top{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 22px}.brand{display:flex;align-items:center;gap:10px}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#5b21b6 65%,#312e81);display:grid;place-items:center;box-shadow:0 8px 30px #8b5cf655;font-size:23px}.brand b{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.6px}.live{font-size:11px;color:var(--green);background:#12382e;border:1px solid #27634e;padding:7px 10px;border-radius:20px}.hero{position:relative;overflow:hidden;border:1px solid #6550a3aa;border-radius:27px;padding:22px;background:linear-gradient(120deg,#29184d 0%,#17152f 53%,#10293a 100%);box-shadow:0 18px 55px #0008}.hero:after{content:'✦';position:absolute;font-size:150px;color:#ffffff0a;left:12px;top:-32px}.eyebrow{color:#d7c6ff;font-size:11px}.hello{font-size:23px;font-weight:800;margin:5px 0 17px}.balance-label{font-size:12px;color:#c4b5fd}.balance{font-size:35px;font-weight:900;letter-spacing:.3px;margin:0 0 4px}.diamond{color:var(--cyan)}.hero-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:11px;color:#d2c9ef}.pill{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:7px 11px}.section-head{display:flex;align-items:center;justify-content:space-between;margin:23px 3px 12px}.section-head b{font-size:15px}.section-head span{font-size:11px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat,.tile,.panel{background:linear-gradient(145deg,#17172a,#10101d);border:1px solid var(--line);border-radius:18px;padding:14px}.stat .ico{font-size:18px}.stat b{display:block;font-size:17px;margin-top:7px}.stat small{color:var(--muted);font-size:10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tile{min-height:112px;text-align:right;cursor:pointer;color:var(--text);font:inherit;transition:.18s}.tile:active,.nav button:active,.action:active{transform:scale(.97)}.tile .ico{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:#8b5cf622;color:#c4b5fd;font-size:19px;margin-bottom:10px}.tile b{font-size:13px;display:block}.tile small{color:var(--muted);font-size:10px}.panel{margin-top:10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.muted{color:var(--muted);font-size:11px}.action{border:0;border-radius:13px;padding:12px 15px;background:linear-gradient(110deg,#8b5cf6,#6d45d6);color:white;font:700 12px Vazirmatn;cursor:pointer;box-shadow:0 7px 22px #8b5cf633}.action.secondary{background:#24243b;border:1px solid #3a3a59;box-shadow:none}.action:disabled{opacity:.45;cursor:not-allowed}.nav{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#0b0b17ed;backdrop-filter:blur(18px);border-top:1px solid #292943;padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center}.navin{width:100%;max-width:540px;display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.nav button{background:transparent;border:0;color:#8989a8;font:500 10px Vazirmatn;padding:7px 2px;border-radius:12px;cursor:pointer}.nav button span{display:block;font-size:19px;margin-bottom:2px}.nav button.active{color:#c4b5fd;background:#8b5cf61b}.page{display:none}.page.active{display:block}.profile{display:flex;align-items:center;gap:13px}.avatar{width:58px;height:58px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#8b5cf6,#164e63);display:grid;place-items:center;font-size:24px}.listitem{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #292943}.listitem:last-child{border:0}.toast{position:fixed;top:15px;left:50%;transform:translate(-50%,-140%);background:#24243b;border:1px solid #555579;border-radius:14px;padding:11px 16px;font-size:12px;z-index:30;transition:.25s;max-width:90%;text-align:center}.toast.show{transform:translate(-50%,0)}.loading{opacity:.6;pointer-events:none}.error{color:#fda4af}.tag{font-size:10px;color:var(--cyan);background:#164e6338;padding:5px 8px;border-radius:9px}.empty{text-align:center;color:var(--muted);font-size:12px;padding:24px 8px}.subhead{font-size:12px;color:#c4b5fd;margin:2px 0 10px}.linkbox{direction:ltr;word-break:break-all;background:#0b0b17;border:1px dashed #555579;border-radius:12px;padding:11px;font-size:11px;color:#d7c6ff;margin:10px 0}
 </style></head><body><div class="wrap"><header class="top"><div class="brand"><div class="logo">♛</div><div><b>NIRO <span style="color:#c4b5fd">SELF</span></b><small>PREMIUM CONTROL CENTER</small></div></div><div class="live">● آنلاین</div></header>
 <section id="home" class="page active"><div class="hero"><div class="eyebrow">پنل اختصاصی شما</div><div class="hello" id="hello">سلام، خوش آمدی</div><div class="balance-label">موجودی کیف پول</div><div class="balance"><span id="balance">—</span> <span class="diamond">◆</span></div><div class="hero-foot"><span id="user-id">شناسه: —</span><span class="pill" id="self-status">وضعیت سلف: —</span></div></div>
 <div class="section-head"><b>نمای کلی حساب</b><span>اطلاعات زنده</span></div><div class="stats"><div class="stat"><span class="ico">👥</span><b id="refs">—</b><small>دعوت موفق</small></div><div class="stat"><span class="ico">🎁</span><b id="daily">—</b><small>جایزه روزانه</small></div><div class="stat"><span class="ico">📅</span><b id="joined">—</b><small>عضویت</small></div></div>
@@ -10,12 +10,42 @@
 <section id="games" class="page"><div class="section-head"><b>مرکز بازی NIRO</b><span>GAME CENTER</span></div><div class="hero"><div class="eyebrow">آماده رقابت هستی؟</div><div class="hello">وارد میدان شو ⚔️</div><div class="muted">بازی‌ها و شرط‌های گروهی در گروه رسمی ربات اجرا می‌شوند.</div><div style="margin-top:16px"><button class="action" onclick="joinGames()">ورود به گروه بازی</button></div></div><div class="panel"><div class="row"><b style="font-size:13px">بازی‌های فعال</b><button class="action secondary" onclick="loadGames()">بروزرسانی</button></div><div id="games-list" class="empty">برای دیدن بازی‌ها، بروزرسانی را بزن.</div></div><div class="grid" style="margin-top:10px"><button class="tile" onclick="openBot('games')"><div class="ico">🎲</div><b>شروع بازی</b><small>باز کردن ربات</small></button><button class="tile" onclick="openBot('balance')"><div class="ico">💰</div><b>موجودی گروه</b><small>نمایش کارت موجودی</small></button></div></section>
 <section id="invite" class="page"><div class="section-head"><b>دعوت دوستان</b><span>INVITE & EARN</span></div><div class="hero"><div class="eyebrow">دعوت کن و الماس بگیر</div><div class="hello">با دوستانت NIRO را بساز</div><div class="balance-label">تعداد دعوت‌های موفق</div><div class="balance" id="invite-count">—</div><div class="hero-foot"><span>پاداش هر دعوت</span><b id="invite-reward">—</b></div></div><div class="panel"><div class="subhead">لینک اختصاصی شما</div><div id="ref-link" class="linkbox">در حال دریافت…</div><div class="row"><button class="action" onclick="copyInvite()">کپی لینک</button><button class="action secondary" onclick="shareInvite()">اشتراک‌گذاری</button></div></div></section>
 <section id="profile" class="page"><div class="section-head"><b>پروفایل کاربری</b><span>MY PROFILE</span></div><div class="panel"><div class="profile"><img id="avatar" class="avatar" alt="avatar" src=""/><div><b id="profile-name">—</b><div class="muted" id="profile-user">—</div><span class="tag">NIRO MEMBER</span></div></div><div style="margin-top:16px"><div class="listitem"><span>شناسه تلگرام</span><b id="profile-id">—</b></div><div class="listitem"><span>تاریخ عضویت</span><b id="profile-joined">—</b></div><div class="listitem"><span>وضعیت سلف</span><b id="profile-self">—</b></div><div class="listitem"><span>سطح دسترسی</span><b id="profile-role">کاربر</b></div></div></div><div class="panel"><div class="subhead">پشتیبانی و راهنما</div><p class="muted">برای پیگیری مشکل یا دریافت راهنمایی با پشتیبانی NIRO ارتباط بگیر.</p><button class="action" onclick="support()">ارتباط با پشتیبانی</button></div></section>
-</div><nav class="nav"><div class="navin"><button class="active" data-page="home" onclick="go('home')"><span>⌂</span>خانه</button><button data-page="wallet" onclick="go('wallet')"><span>◇</span>کیف پول</button><button data-page="games" onclick="go('games')"><span>⚔</span>بازی‌ها</button><button data-page="profile" onclick="go('profile')"><span>♙</span>پروفایل</button></div></nav><div id="toast" class="toast"></div>
+
+<section id="agency" class="page">
+<div class="section-head"><b>مرکز نمایندگی NIRO</b><span>AGENCY CENTER</span></div>
+<div class="hero">
+<div class="eyebrow">اتصال و مدیریت ربات‌ها</div>
+<div class="hello">پنل اختصاصی نمایندگی ♛</div>
+<div class="muted">توکن ربات را ثبت کن؛ پس از بررسی و تأیید مالک، ربات اجرا می‌شود.</div>
+<div class="hero-foot"><span>هزینه نمایندگی</span><b id="agency-price">—</b></div>
+</div>
+<div class="panel">
+<div class="subhead">ثبت ربات جدید</div>
+<input id="agency-token" type="password" autocomplete="off" placeholder="توکن BotFather را وارد کن" style="width:100%;padding:14px;border-radius:12px;border:1px solid #3a3a59;background:#0b0b17;color:white;font:12px Vazirmatn;direction:ltr">
+<p class="muted">توکن پس از اعتبارسنجی به‌صورت رمزنگاری‌شده ذخیره می‌شود. توکن در صفحه نمایش داده نمی‌شود.</p>
+<button class="action" onclick="agencyRegister()">ثبت درخواست نمایندگی</button>
+</div>
+<div class="panel">
+<div class="row"><b>ربات‌های من</b><button class="action secondary" onclick="loadAgency()">بروزرسانی</button></div>
+<div id="agency-mine" class="empty">در حال دریافت اطلاعات…</div>
+</div>
+<div id="agency-admin-panel" class="panel" style="display:none">
+<div class="section-head"><b>مدیریت مالک</b><span>OWNER CONTROL</span></div>
+<div class="subhead">قیمت نمایندگی (فقط جهت نمایش)</div>
+<div class="row">
+<input id="agency-price-input" type="number" min="0" placeholder="قیمت" style="width:55%;padding:12px;border-radius:12px;border:1px solid #3a3a59;background:#0b0b17;color:white">
+<button class="action" onclick="agencySavePrice()">ذخیره قیمت</button>
+</div>
+<div class="subhead" style="margin-top:18px">درخواست‌ها و ربات‌ها</div>
+<div id="agency-admin-list" class="empty">در حال دریافت…</div>
+</div>
+</section>
+</div><nav class="nav"><div class="navin"><button class="active" data-page="home" onclick="go('home')"><span>⌂</span>خانه</button><button data-page="wallet" onclick="go('wallet')"><span>◇</span>کیف پول</button><button data-page="games" onclick="go('games')"><span>⚔</span>بازی‌ها</button><button data-page="profile" onclick="go('profile')"><span>♙</span>پروفایل</button><button data-page="agency" onclick="go('agency')"><span>♛</span>نمایندگی</button></div></nav><div id="toast" class="toast"></div>
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||'';let ME=null,REF=null,GROUP='';
 async function api(path,method='GET'){const r=await fetch(path,{method,headers:{'X-Telegram-Init-Data':initData,'Content-Type':'application/json'}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||'ارتباط با سرور برقرار نشد');return d}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));if(p==='games')loadGames();if(p==='invite')loadReferral();if(p==='wallet')fillWallet()}
+function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));if(p==='games')loadGames();if(p==='invite')loadReferral();if(p==='wallet')fillWallet();if(p==='agency')loadAgency()}
 function fillWallet(){if(!ME)return;document.getElementById('wallet-balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('wallet-value').textContent=Number(ME.balance).toLocaleString('en-US')+' 💎';document.getElementById('wallet-daily').textContent=ME.daily_reward+' 💎';document.getElementById('wallet-ref').textContent=REF?.reward??'—'}
 async function load(){try{const d=await api('/api/me');ME=d.user;GROUP=ME.game_group||'';document.getElementById('hello').textContent='سلام، '+ME.name+' 👋';document.getElementById('balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('user-id').textContent='شناسه: '+ME.id;document.getElementById('self-status').textContent=ME.self_status;document.getElementById('refs').textContent=ME.referrals;document.getElementById('daily').textContent=ME.daily_reward+' 💎';document.getElementById('joined').textContent=ME.joined_at;document.getElementById('claim').disabled=!ME.daily_ready;document.getElementById('claim').textContent=ME.daily_ready?'دریافت جایزه':'دریافت شده';document.getElementById('daily-desc').textContent=ME.daily_ready?'جایزه امروزت آماده دریافت است.':'جایزه امروز را دریافت کرده‌ای.';document.getElementById('profile-name').textContent=ME.name;document.getElementById('profile-user').textContent=ME.username?'@'+ME.username:'بدون نام کاربری';document.getElementById('profile-id').textContent=ME.id;document.getElementById('profile-joined').textContent=ME.joined_at;document.getElementById('profile-self').textContent=ME.self_status;document.getElementById('profile-role').textContent=ME.is_admin?'مدیر':'کاربر';if(ME.photo_url)document.getElementById('avatar').src=ME.photo_url;else document.getElementById('avatar').src='';fillWallet();}catch(e){toast(e.message);if(!initData)toast('این صفحه را از دکمه Mini App داخل ربات باز کن.')}}
 async function claimDaily(){const b=document.getElementById('claim');b.disabled=true;try{const d=await api('/api/daily/claim','POST');toast(d.message);await load()}catch(e){toast(e.message);b.disabled=false}}
@@ -27,5 +57,127 @@ function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function joinGames(){if(GROUP){if(tg?.openTelegramLink)tg.openTelegramLink(GROUP);else location.href=GROUP}else toast('لینک گروه بازی در تنظیمات ربات ثبت نشده است.')}
 function openBot(text){if(!ME?.bot_username)return toast('نام کاربری ربات دریافت نشد');const url='https://t.me/'+ME.bot_username+'?start=mini_'+encodeURIComponent(text);if(tg?.openTelegramLink)tg.openTelegramLink(url);else location.href=url}
 async function support(){try{const d=await api('/api/support');if(d.url){if(tg?.openTelegramLink)tg.openTelegramLink(d.url);else location.href=d.url}else toast('پشتیبانی تنظیم نشده است')}catch(e){toast(e.message)}}
+
+// ================= NIRO AGENCY MINI APP V1 =================
+async function agencyApi(path, method='GET', body=null) {
+  const options = {
+    method,
+    headers: {
+      'X-Telegram-Init-Data': initData,
+      'Content-Type': 'application/json'
+    }
+  };
+  if (body !== null) options.body = JSON.stringify(body);
+  const response = await fetch(path, options);
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) throw new Error(data.message || 'خطا در ارتباط با سرور');
+  return data;
+}
+function agencyStatus(status) {
+  const labels = {
+    pending:'در انتظار تأیید ⏳',
+    approved:'تأیید شده',
+    running:'در حال اجرا 🟢',
+    stopped:'متوقف 🔴',
+    suspended:'تعلیق شده ⛔'
+  };
+  return labels[status] || status || 'نامشخص';
+}
+async function agencyRegister() {
+  const field = document.getElementById('agency-token');
+  const token = field.value.trim();
+  if (!token) return toast('توکن ربات را وارد کن');
+  const button = document.querySelector('#agency button.action');
+  try {
+    button.disabled = true;
+    const result = await agencyApi('/api/agency/register','POST',{token});
+    field.value = '';
+    toast(result.message || 'درخواست ثبت شد');
+    await loadAgency();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+async function loadAgency() {
+  const mine = document.getElementById('agency-mine');
+  mine.textContent = 'در حال دریافت…';
+  try {
+    const data = await agencyApi('/api/agency/mine');
+    document.getElementById('agency-price').textContent =
+      Number(data.display_price || 0).toLocaleString('en-US');
+    if (!data.bots.length) {
+      mine.innerHTML = '<div class="empty">هنوز رباتی ثبت نکرده‌ای.</div>';
+    } else {
+      mine.innerHTML = data.bots.map(bot =>
+        '<div class="listitem"><div><b>@'+safe(bot.username || bot.name || bot.id)+'</b><div class="muted">شناسه: '+safe(bot.id)+'</div></div><span class="tag">'+safe(agencyStatus(bot.status))+'</span></div>'
+      ).join('');
+    }
+    const adminPanel = document.getElementById('agency-admin-panel');
+    if (ME?.is_owner) {
+      adminPanel.style.display = 'block';
+      await agencyLoadAdmin();
+    } else {
+      adminPanel.style.display = 'none';
+    }
+  } catch (error) {
+    mine.textContent = error.message;
+  }
+}
+async function agencyLoadAdmin() {
+  try {
+    const [data, settings] = await Promise.all([
+      agencyApi('/api/agency/admin/list'),
+      agencyApi('/api/agency/admin/settings')
+    ]);
+    document.getElementById('agency-price-input').value = settings.display_price || 0;
+    const box = document.getElementById('agency-admin-list');
+    if (!data.bots.length) {
+      box.innerHTML = '<div class="empty">هنوز درخواستی ثبت نشده است.</div>';
+      return;
+    }
+    box.innerHTML = data.bots.map(bot => {
+      const id = safe(bot.id);
+      let actions = '';
+      if (bot.status === 'pending') {
+        actions += '<button class="action" onclick="agencyAdminAction(\''+id+'\',\'approve\')">تأیید و اجرا</button> ';
+        actions += '<button class="action secondary" onclick="agencyAdminAction(\''+id+'\',\'reject\')">رد درخواست</button>';
+      } else {
+        actions += '<button class="action secondary" onclick="agencyAdminAction(\''+id+'\',\'stop\')">توقف</button> ';
+        actions += '<button class="action secondary" onclick="agencyAdminAction(\''+id+'\',\'suspend\')">تعلیق</button> ';
+        actions += '<button class="action secondary" onclick="agencyAdminAction(\''+id+'\',\'approve\')">اجرا / تأیید</button>';
+      }
+      return '<div class="panel"><div class="row"><b>@'+safe(bot.username || bot.name || id)+'</b><span class="tag">'+safe(agencyStatus(bot.status))+'</span></div><div class="muted">شناسه: '+id+' | مالک: '+safe(bot.owner)+'</div><div style="margin-top:12px">'+actions+'</div></div>';
+    }).join('');
+  } catch (error) {
+    document.getElementById('agency-admin-list').textContent = error.message;
+  }
+}
+async function agencySavePrice() {
+  try {
+    const price = Number(document.getElementById('agency-price-input').value || 0);
+    const data = await agencyApi('/api/agency/admin/settings','POST',{display_price:price});
+    toast(data.message);
+    await loadAgency();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+async function agencyAdminAction(botId, action) {
+  const labels = {approve:'تأیید و اجرا',reject:'رد درخواست',stop:'توقف',suspend:'تعلیق'};
+  if (!confirm('آیا از عملیات «'+(labels[action] || action)+'» مطمئن هستی؟')) return;
+  try {
+    const data = await agencyApi('/api/agency/admin/action','POST',{bot_id:botId,action});
+    toast(data.message);
+    await loadAgency();
+  } catch (error) {
+    toast(error.message);
+  }
+}
+// ================= END NIRO AGENCY MINI APP V1 =================
+
+
 load();
 </script></body></html>

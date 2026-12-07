@@ -906,8 +906,31 @@ async def panel_action(uid, inline_id, data):
 
 # ============================ Builder bot: users ================
 vault = Vault()
+
+def rep_token_encrypt(uid, bid, token):
+    nonce = os.urandom(12)
+    aad = f"niro-rep:{int(uid)}:{str(bid)}".encode()
+    encrypted = vault.aes.encrypt(nonce, token.encode("utf-8"), aad)
+    return "R1:" + nonce.hex() + ":" + encrypted.hex()
+
+def rep_token_decrypt(uid, bid, value):
+    parts = str(value).split(":", 2)
+    if len(parts) != 3 or parts[0] != "R1":
+        raise ValueError("فرمت توکن رمزنگاری‌شده معتبر نیست")
+    aad = f"niro-rep:{int(uid)}:{str(bid)}".encode()
+    raw = vault.aes.decrypt(
+        bytes.fromhex(parts[1]),
+        bytes.fromhex(parts[2]),
+        aad
+    )
+    return raw.decode("utf-8")
+
 rep_store = JStore("representatives.json", {})
 REPS = rep_store.data                 # token ciphertext only; never plaintext
+
+agency_settings_store = JStore("agency_settings.json", {"display_price": 0})
+AGENCY_SETTINGS = agency_settings_store.data
+AGENCY_LOCK = asyncio.Lock()
 REP_RUN = {}                           # bot_id -> subprocess info (full isolated NIRO instance)
 STEP, TEMP, LOCKS = {}, {}, {}
 AUTH_ERRS = tuple(getattr(errors, n) for n in (
@@ -2910,7 +2933,7 @@ async def mini_me(request):
         "photo_url": tg.get("photo_url", ""), "balance": int(u.get("d", 0)),
         "referrals": int(u.get("refs", 0)), "daily_reward": int(CFG.get("daily", 1)),
         "daily_ready": now() - int(u.get("daily", 0)) >= 86400,
-        "self_status": self_status(uid), "is_admin": is_admin(uid),
+        "self_status": self_status(uid), "is_admin": is_admin(uid), "is_owner": is_owner(uid),
         "joined_at": datetime.fromtimestamp(created, TZ).strftime("%Y/%m/%d"),
         "bot_username": BOT.get("username", ""),
         "support": SUPPORT, "game_group": GAME_GROUP_LINK,
@@ -2955,6 +2978,185 @@ async def mini_support(request):
     return web.json_response({"ok": True, "username": SUPPORT, "url": f"https://t.me/{SUPPORT}" if SUPPORT else ""})
 
 
+
+# ================= NIRO AGENCY MINI APP V1 =================
+
+def agency_public_record(bid, rec):
+    status = rec.get("status")
+    if not status:
+        status = "approved" if rec.get("enabled", True) else "suspended"
+    return {
+        "id": str(bid),
+        "username": str(rec.get("display_username") or rec.get("username") or ""),
+        "name": str(rec.get("name") or ""),
+        "owner": int(rec.get("owner", 0)),
+        "status": status,
+        "running": bool(
+            REP_RUN.get(str(bid))
+            and REP_RUN[str(bid)].get("process")
+            and REP_RUN[str(bid)]["process"].poll() is None
+        ),
+        "created": int(rec.get("created", 0))
+    }
+
+async def mini_agency_mine(request):
+    uid = int(request["tg_user"]["id"])
+    items = []
+    for bid, rec in list(REPS.items()):
+        if int(rec.get("owner", 0)) == uid:
+            items.append(agency_public_record(bid, rec))
+    return web.json_response({
+        "ok": True,
+        "bots": items,
+        "display_price": int(AGENCY_SETTINGS.get("display_price", 0))
+    })
+
+async def mini_agency_register(request):
+    uid = int(request["tg_user"]["id"])
+    if REP_CHILD_MODE:
+        return web.json_response({"ok": False, "message": "ثبت نمایندگی از این بخش غیرفعال است."}, status=403)
+
+    try:
+        data = await request.json()
+        token = str(data.get("token", "")).strip()
+    except Exception:
+        return web.json_response({"ok": False, "message": "اطلاعات ارسالی نامعتبر است."}, status=400)
+
+    if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", token):
+        return web.json_response({"ok": False, "message": "فرمت توکن صحیح نیست."}, status=400)
+
+    test = BotAPI(token)
+    try:
+        me = await test.call("getMe")
+    except Exception:
+        return web.json_response({"ok": False, "message": "توکن معتبر نیست یا تلگرام پاسخ نداد."}, status=400)
+    finally:
+        if test.sess and not test.sess.closed:
+            await test.sess.close()
+
+    bid = str(me["id"])
+    if int(me["id"]) == int(BOT.get("id", 0)):
+        return web.json_response({"ok": False, "message": "توکن ربات اصلی NIRO قابل ثبت نیست."}, status=400)
+
+    async with AGENCY_LOCK:
+        if bid in REPS:
+            return web.json_response({"ok": False, "message": "این ربات قبلاً ثبت شده است."}, status=409)
+
+        REPS[bid] = {
+            "id": bid,
+            "owner": uid,
+            "username": me.get("username", ""),
+            "display_username": me.get("username", ""),
+            "name": me.get("first_name", ""),
+            "enc": rep_token_encrypt(uid, bid, token),
+            "enabled": False,
+            "running": False,
+            "status": "pending",
+            "created": now()
+        }
+        rep_store.mark()
+
+    return web.json_response({
+        "ok": True,
+        "message": "ربات ثبت شد و برای تأیید مالک ارسال شد. هنوز اجرا نشده و الماسی کسر نشده است."
+    })
+
+async def mini_agency_admin_list(request):
+    uid = int(request["tg_user"]["id"])
+    if not is_owner(uid):
+        return web.json_response({"ok": False, "message": "دسترسی مالک لازم است."}, status=403)
+
+    items = [
+        agency_public_record(bid, rec)
+        for bid, rec in list(REPS.items())
+    ]
+    return web.json_response({"ok": True, "bots": items})
+
+async def mini_agency_admin_settings(request):
+    uid = int(request["tg_user"]["id"])
+    if not is_owner(uid):
+        return web.json_response({"ok": False, "message": "دسترسی مالک لازم است."}, status=403)
+
+    if request.method == "GET":
+        return web.json_response({
+            "ok": True,
+            "display_price": int(AGENCY_SETTINGS.get("display_price", 0))
+        })
+
+    try:
+        data = await request.json()
+        price = int(data.get("display_price", 0))
+        if price < 0 or price > 1000000000:
+            raise ValueError()
+    except Exception:
+        return web.json_response({"ok": False, "message": "قیمت نامعتبر است."}, status=400)
+
+    AGENCY_SETTINGS["display_price"] = price
+    agency_settings_store.mark()
+    return web.json_response({"ok": True, "message": "قیمت نمایندگی ذخیره شد.", "display_price": price})
+
+async def mini_agency_admin_action(request):
+    uid = int(request["tg_user"]["id"])
+    if not is_owner(uid):
+        return web.json_response({"ok": False, "message": "دسترسی مالک لازم است."}, status=403)
+
+    try:
+        data = await request.json()
+        bid = str(data.get("bot_id", "")).strip()
+        action = str(data.get("action", "")).strip()
+    except Exception:
+        return web.json_response({"ok": False, "message": "درخواست نامعتبر است."}, status=400)
+
+    if bid not in REPS:
+        return web.json_response({"ok": False, "message": "ربات پیدا نشد."}, status=404)
+
+    rec = REPS[bid]
+
+    async with AGENCY_LOCK:
+        if action == "approve":
+            rec["enabled"] = True
+            rec["status"] = "approved"
+            rec["running"] = True
+            rep_store.mark()
+            try:
+                await start_rep(bid)
+                rec["running"] = True
+                rec["status"] = "running"
+                rep_store.mark()
+                return web.json_response({"ok": True, "message": "نمایندگی تأیید و اجرا شد."})
+            except Exception as e:
+                rec["running"] = False
+                rec["status"] = "approved"
+                rep_store.mark()
+                log.warning("agency approve %s failed: %s", bid, e)
+                return web.json_response({"ok": False, "message": "تأیید شد اما اجرا نشد؛ گزارش سرور را بررسی کنید."}, status=500)
+
+        if action == "stop":
+            await stop_rep(bid)
+            rec["running"] = False
+            rec["status"] = "stopped"
+            rep_store.mark()
+            return web.json_response({"ok": True, "message": "ربات متوقف شد."})
+
+        if action == "suspend":
+            await stop_rep(bid)
+            rec["enabled"] = False
+            rec["running"] = False
+            rec["status"] = "suspended"
+            rep_store.mark()
+            return web.json_response({"ok": True, "message": "نمایندگی تعلیق شد."})
+
+        if action == "reject":
+            await stop_rep(bid)
+            REPS.pop(bid, None)
+            rep_store.mark()
+            return web.json_response({"ok": True, "message": "درخواست نمایندگی رد و حذف شد."})
+
+        return web.json_response({"ok": False, "message": "عملیات ناشناخته است."}, status=400)
+
+# ================= END NIRO AGENCY MINI APP V1 =================
+
+
 async def start_mini_server():
     if REP_CHILD_MODE:
         return None
@@ -2967,6 +3169,13 @@ async def start_mini_server():
     app.router.add_get("/api/referral", mini_referral)
     app.router.add_get("/api/games", mini_games)
     app.router.add_get("/api/support", mini_support)
+
+    app.router.add_get("/api/agency/mine", mini_agency_mine)
+    app.router.add_post("/api/agency/register", mini_agency_register)
+    app.router.add_get("/api/agency/admin/list", mini_agency_admin_list)
+    app.router.add_get("/api/agency/admin/settings", mini_agency_admin_settings)
+    app.router.add_post("/api/agency/admin/settings", mini_agency_admin_settings)
+    app.router.add_post("/api/agency/admin/action", mini_agency_admin_action)
     runner = web.AppRunner(app, access_log=log)
     await runner.setup()
     port = int(env("PORT", "8080") or 8080)
