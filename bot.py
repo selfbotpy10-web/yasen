@@ -675,7 +675,7 @@ class SelfRunner:
             except (ValueError, TypeError):
                 return await self.done(m, "❌ نمونه: .اسپم سلام 5")
             if not text.strip() or len(text) > 500 or not 1 <= count <= 5:
-                return await self.done(m, "❌ تعداد باید بین ۱ تا ۵ و متن حداکثر ۵۰۰ حرف باشد")
+                return await self.done(m, "❌ تعداد باید بین ۱ تا ۵۰ و متن حداکثر ۵۰۰ حرف باشد")
             self.chat_spam_task = asyncio.create_task(
                 self.chat_spam_loop(m.chat.id, text.strip(), count)
             )
