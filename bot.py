@@ -755,6 +755,7 @@ def grid(btns, n=2):
 
 def render(uid, route, note=""):
     c, meta = SC(uid), SELFS[str(uid)]
+    r = RUN.get(uid)
     foot = [[B("⬅️ برگشت", "p:set", "primary"), B("🏠 صفحه اول", "p:home", "primary")],
             [B("❌ بستن پنل", "p:close", "danger")]]
     nt = f"\n\n<i>{h(note[:380])}</i>" if note else ""
@@ -915,7 +916,7 @@ async def panel_action(uid, inline_id, data):
             label = {"secretary_text": "متن منشی", "afk_text": "متن AFK", "welcome_text": "متن خوش‌آمدگویی ({name})",
                      "enemy_add": "متن جدید پاسخ دشمن (بدون فحش)", "reply_add": "سوال:جواب",
                      "spam_text": "متن برای تکرار (حداکثر ۵۰۰ حرف)",
-                     "spam_count": "تعداد تکرار (عدد ۱ تا ۲۰)"}.get(p[1])
+                     "spam_count": "تعداد تکرار (هر عدد صحیح از ۱ به بالا)"}.get(p[1])
             if not label:
                 return "❌ نامعتبر", "home"
             r.pending = {"kind": p[1], "inline": inline_id, "route": ":".join(p[2:]), "t": time.time()}
