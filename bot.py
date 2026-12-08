@@ -99,6 +99,7 @@ PANEL_DEFAULT = {
     "system":    {"t": "📊 سیستم و اطلاعات", "s": "success", "on": True},
     "fun":       {"t": "🎲 سرگرمی", "s": "primary", "on": True},
     "health":    {"t": "🛡 سلامت اکانت", "s": "primary", "on": True},
+    "spam":      {"t": "📨 اسپم متن", "s": "success", "on": True},
 }
 DEFAULT_ENEMY = [
     "فعلاً وقتم برای این بحث نیست 😌",
@@ -438,6 +439,9 @@ class SelfRunner:
         self.t0 = time.time()
         self.tasks = []
         self.clock_last = None
+        self.spam_text = ""
+        self.spam_count = 5
+        self.spam_task = None
 
     @property
     def cfg(self):
@@ -460,6 +464,8 @@ class SelfRunner:
     async def stop(self):
         for t in self.tasks:
             t.cancel()
+        if self.spam_task and not self.spam_task.done():
+            self.spam_task.cancel()
         try:
             await self.client.stop()
         except Exception:
@@ -543,6 +549,21 @@ class SelfRunner:
                 await self.guard(self.client.invoke(rf.account.UpdateStatus(offline=(mode == "offline"))))
             await asyncio.sleep(45)
 
+    async def spam_loop(self):
+        task = asyncio.current_task()
+        try:
+            for i in range(self.spam_count):
+                await self.client.send_message("me", self.spam_text)
+                if i + 1 < self.spam_count:
+                    await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("saved-message repeat %s: %s", self.uid, e)
+        finally:
+            if self.spam_task is task:
+                self.spam_task = None
+
     # ---------- panel ----------
     async def open_panel(self, m):
         try:
@@ -584,7 +605,22 @@ class SelfRunner:
             if self.pending and not txt.startswith("."):
                 p, self.pending = self.pending, None
                 if time.time() - p["t"] < 300:
-                    ok, msg = apply_input(self.uid, p["kind"], txt)
+                    if p["kind"] == "spam_text":
+                        value = txt.strip()
+                        if not value or len(value) > 500:
+                            msg = "❌ متن خالی یا بیشتر از ۵۰۰ حرف است"
+                        else:
+                            self.spam_text = value
+                            msg = "✅ متن ذخیره شد"
+                    elif p["kind"] == "spam_count":
+                        value = txt.strip()
+                        if not value.isdigit() or int(value) < 1:
+                            msg = "❌ تعداد باید یک عدد صحیح بزرگ‌تر از صفر باشد"
+                        else:
+                            self.spam_count = int(value)
+                            msg = "✅ تعداد ذخیره شد"
+                    else:
+                        ok, msg = apply_input(self.uid, p["kind"], txt)
                     await self.done(m, msg)
                     await refresh_panel(self.uid, p["inline"], p["route"])
                     return
@@ -803,6 +839,21 @@ def render(uid, route, note=""):
         t = "🛡 <b>سلامت اکانت</b>\nبررسی ریپورت و نشست‌های فعال اکانت"
         rows = [[B("🔍 بررسی ریپورت (SpamBot)", "p:x:health:c:health", "primary")],
                 [B("🔐 نشست‌های فعال", "p:x:sessions:c:health", "primary")]]
+    elif key == "spam":
+        running = bool(r and r.spam_task and not r.spam_task.done())
+        txt = h(r.spam_text[:100]) if r and r.spam_text else "تنظیم نشده"
+        count = r.spam_count if r else 5
+        t = (f"📨 <b>تکرار متن در پیام‌های ذخیره‌شده</b>\n"
+             f"📝 متن: {txt}\n🔢 تعداد: {count}\n"
+             f"⏱ فاصله ارسال: ۵ ثانیه\n"
+             f"📍 مقصد: فقط Saved Messages خودت\n"
+             f"وضعیت: {'🟢 در حال اجرا' if running else '⚪ متوقف'}")
+        rows = [
+            [B("✏️ تنظیم متن", "p:i:spam_text:c:spam", "primary"),
+             B("🔢 تنظیم تعداد", "p:i:spam_count:c:spam", "primary")],
+            [B("▶️ شروع", "p:x:spam_start:c:spam", "success"),
+             B("⏹ توقف", "p:x:spam_stop:c:spam", "danger")]
+        ]
     elif key == "tools":
         t = "🛠 <b>ابزار</b>\n" + CMD_HELP
         rows = [[B("♻️ بازنشانی تنظیمات سلف", "p:c:confirm_reset", "danger")]]
@@ -862,7 +913,9 @@ async def panel_action(uid, inline_id, data):
             return None, route
         if kind == "i" and len(p) >= 3:
             label = {"secretary_text": "متن منشی", "afk_text": "متن AFK", "welcome_text": "متن خوش‌آمدگویی ({name})",
-                     "enemy_add": "متن جدید پاسخ دشمن (بدون فحش)", "reply_add": "سوال:جواب"}.get(p[1])
+                     "enemy_add": "متن جدید پاسخ دشمن (بدون فحش)", "reply_add": "سوال:جواب",
+                     "spam_text": "متن برای تکرار (حداکثر ۵۰۰ حرف)",
+                     "spam_count": "تعداد تکرار (عدد ۱ تا ۲۰)"}.get(p[1])
             if not label:
                 return "❌ نامعتبر", "home"
             r.pending = {"kind": p[1], "inline": inline_id, "route": ":".join(p[2:]), "t": time.time()}
@@ -886,6 +939,19 @@ async def panel_action(uid, inline_id, data):
                 return await r.spambot(), route
             elif act == "sessions":
                 return await r.sessions(), route
+            elif act == "spam_start":
+                if r.spam_task and not r.spam_task.done():
+                    return "⚠️ در حال اجراست؛ اول توقف بزنید", route
+                if not r.spam_text.strip():
+                    return "❌ اول متن را تنظیم کنید", route
+                r.spam_task = asyncio.create_task(r.spam_loop())
+                return "▶️ شروع شد؛ فقط در Saved Messages خودت", route
+            elif act == "spam_stop":
+                if r.spam_task and not r.spam_task.done():
+                    r.spam_task.cancel()
+                    r.spam_task = None
+                    return "⏹ ارسال متوقف شد", route
+                return "ℹ️ چیزی در حال اجرا نیست", route
             elif act == "resetcfg":
                 if c["clock"]:
                     await r.set_clock(False)
