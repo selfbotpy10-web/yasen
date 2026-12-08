@@ -377,12 +377,82 @@ DICE = {"d1": "🎲", "d2": "🎯", "d3": "🏀", "d4": "⚽", "d5": "🎰", "d6
 TOGGLES = {"enemy_on", "secretary", "afk", "react_on", "react_list", "autoreply_on",
            "welcome_on", "tagalert", "typing"}
 
-def _digits(base):
-    return {ord(str(i)): chr(base + i) for i in range(10)}
-FONTS = [{}, _digits(0x1D7EC), _digits(0x1D7F6), _digits(0x1D7D8), _digits(0x06F0)]
-FONT_NAMES = ["ساده 12:34", "𝟭𝟮:𝟯𝟰 بولد", "𝟷𝟸:𝟹𝟺 مونو", "𝟙𝟚:𝟛𝟜 توخالی", "۱۲:۳۴ فارسی"]
-_D = "0-9\u06F0-\u06F9\U0001D7D8-\U0001D7FF"
-TIME_RE = re.compile(rf"\s*[{_D}]{{1,2}}:[{_D}]{{2}}\s*$")
+FONT_DIGITS = [
+    "0123456789",
+    "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗",
+    "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡",
+    "𝟢𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫",
+    "𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵",
+    "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿",
+    "۰۱۲۳۴۵۶۷۸۹",
+    "٠١٢٣٤٥٦٧٨٩",
+    "０１２３４５６７８９",
+    "⓿①②③④⑤⑥⑦⑧⑨",
+    "⓪⑴⑵⑶⑷⑸⑹⑺⑻⑼",
+    "⁰¹²³⁴⁵⁶⁷⁸⁹",
+    "₀₁₂₃₄₅₆₇₈₉",
+    "०१२३४५६७८९",
+    "০১২৩৪৫৬৭৮৯",
+    "๐๑๒๓๔๕๖๗๘๙",
+    "၀၁၂၃၄၅၆၇၈၉",
+    "០១២៣៤៥៦៧៨៩",
+    "໐໑໒໓໔໕໖໗໘໙",
+]
+
+FONT_NAMES = [
+    "ساده",
+    "بولد",
+    "دوبل",
+    "سن‌سریف",
+    "سن‌سریف بولد",
+    "مونو",
+    "فارسی",
+    "عربی",
+    "تمام‌عرض",
+    "دایره‌ای",
+    "پرانتزی",
+    "بالانویس",
+    "زیرنویس",
+    "هندی",
+    "بنگالی",
+    "تایلندی",
+    "میانماری",
+    "خمری",
+    "لائوسی",
+    "بولد نقطه‌ای",
+    "دوبل نقطه‌ای",
+    "سن‌سریف نقطه‌ای",
+    "بولد سن‌سریف نقطه‌ای",
+    "مونو نقطه‌ای",
+    "فارسی نقطه‌ای",
+    "عربی نقطه‌ای",
+    "تمام‌عرض نقطه‌ای",
+    "دایره‌ای جداشده",
+    "مونو جداشده",
+    "فارسی جداشده",
+]
+
+FONT_SPECS = [(d, ":") for d in FONT_DIGITS] + [
+    (FONT_DIGITS[1], "."),
+    (FONT_DIGITS[2], "."),
+    (FONT_DIGITS[3], "."),
+    (FONT_DIGITS[4], "."),
+    (FONT_DIGITS[5], "."),
+    (FONT_DIGITS[6], "."),
+    (FONT_DIGITS[7], "."),
+    (FONT_DIGITS[8], "."),
+    (FONT_DIGITS[9], "."),
+    (FONT_DIGITS[5], "•"),
+    (FONT_DIGITS[6], "•"),
+]
+
+def _make_font(chars, separator):
+    return str.maketrans("0123456789:", chars + separator)
+
+FONTS = [_make_font(chars, sep) for chars, sep in FONT_SPECS]
+
+_D = re.escape("".join(FONT_DIGITS))
+TIME_RE = re.compile(rf"\s*[{_D}]{{1,2}}[:.•][{_D}]{{2}}\s*$")
 
 def stylize(t, i):
     return t.translate(FONTS[i % len(FONTS)])
@@ -833,10 +903,26 @@ def render(uid, route, note=""):
     key = route.split(":", 1)[1] if route.startswith("c:") else ""
     rows, t = [], ""
     if key == "profile":
-        t = f"👤 <b>پروفایل / ساعت</b>\nفونت ساعت: {FONT_NAMES[c['font']]}"
-        rows = [[B(f"⏰ ساعت در نام: {onoff(c['clock'])}", "p:x:clock:c:profile", ok_style(c["clock"]))],
-                [B("🔤 تغییر فونت ساعت", f"p:v:font:{(c['font'] + 1) % len(FONTS)}:c:profile", "primary")],
-                [B("🔄 ریست نام", "p:x:clockreset:c:profile", "danger")]]
+        current_font = int(c.get("font", 0)) % len(FONTS)
+        t = (
+            f"👤 <b>پروفایل / ساعت</b>\\n"
+            f"فونت ساعت: {FONT_NAMES[current_font]}\\n"
+            f"پیش‌نمایش: {stylize('12:34', current_font)}\\n"
+            f"تعداد فونت‌ها: {len(FONTS)}"
+        )
+        rows = [
+            [B(f"⏰ ساعت در نام: {onoff(c['clock'])}",
+               "p:x:clock:c:profile", ok_style(c["clock"]))],
+            [
+                B("◀️ فونت قبلی",
+                  f"p:v:font:{(current_font - 1) % len(FONTS)}:c:profile",
+                  "primary"),
+                B("فونت بعدی ▶️",
+                  f"p:v:font:{(current_font + 1) % len(FONTS)}:c:profile",
+                  "primary")
+            ],
+            [B("🔄 ریست نام", "p:x:clockreset:c:profile", "danger")]
+        ]
     elif key == "fmt":
         t = f"✍️ <b>فرمت متن</b>\nپیام‌های خروجی شما خودکار فرمت می‌شود.\nفعلی: {FMT[c['fmt']]}"
         rows = grid([B(("✅ " if k == c["fmt"] else "") + v, f"p:v:fmt:{k}:c:fmt", "success" if k == c["fmt"] else "primary")
