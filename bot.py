@@ -442,6 +442,7 @@ class SelfRunner:
         self.spam_text = ""
         self.spam_count = 5
         self.spam_task = None
+        self.chat_spam_task = None
 
     @property
     def cfg(self):
@@ -466,6 +467,8 @@ class SelfRunner:
             t.cancel()
         if self.spam_task and not self.spam_task.done():
             self.spam_task.cancel()
+        if self.chat_spam_task and not self.chat_spam_task.done():
+            self.chat_spam_task.cancel()
         try:
             await self.client.stop()
         except Exception:
@@ -564,6 +567,22 @@ class SelfRunner:
             if self.spam_task is task:
                 self.spam_task = None
 
+    async def chat_spam_loop(self, chat_id, text, count):
+        task = asyncio.current_task()
+        try:
+            for i in range(count):
+                self.remember(text)
+                await self.client.send_message(chat_id, text)
+                if i + 1 < count:
+                    await asyncio.sleep(5)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            log.warning("chat spam %s: %s", self.uid, e)
+        finally:
+            if self.chat_spam_task is task:
+                self.chat_spam_task = None
+
     # ---------- panel ----------
     async def open_panel(self, m):
         try:
@@ -647,6 +666,31 @@ class SelfRunner:
             return
         name, arg = parts[0].lower(), (parts[1] if len(parts) > 1 else "")
         c = self.cfg
+        if name in ("اسپم", "spam"):
+            if self.chat_spam_task and not self.chat_spam_task.done():
+                return await self.done(m, "❌ یک عملیات در حال اجراست؛ اول .توقف را بزن")
+            try:
+                text, number = arg.rsplit(None, 1)
+                count = int(number)
+            except (ValueError, TypeError):
+                return await self.done(m, "❌ نمونه: .اسپم سلام 5")
+            if not text.strip() or len(text) > 500 or not 1 <= count <= 5:
+                return await self.done(m, "❌ تعداد باید بین ۱ تا ۵ و متن حداکثر ۵۰۰ حرف باشد")
+            self.chat_spam_task = asyncio.create_task(
+                self.chat_spam_loop(m.chat.id, text.strip(), count)
+            )
+            return await self.done(m, f"✅ ارسال محدود شروع شد: {count} پیام")
+
+        if name in ("توقف", "stop"):
+            if self.chat_spam_task and not self.chat_spam_task.done():
+                self.chat_spam_task.cancel()
+                return await self.done(m, "🛑 درخواست توقف ارسال انجام شد")
+            return await self.done(m, "ℹ️ ارسالی در حال اجرا نیست")
+
+        if name in ("وضعیت", "status"):
+            active = self.chat_spam_task and not self.chat_spam_task.done()
+            return await self.done(m, "🟢 ارسال در حال اجراست" if active else "⚪ ارسال فعالی وجود ندارد")
+
         lists = {"setenemy": ("enemy", True), "delenemy": ("enemy", False),
                  "setlove": ("friend", True), "setfriend": ("friend", True),
                  "dellove": ("friend", False), "delfriend": ("friend", False),
