@@ -858,7 +858,7 @@ class SelfRunner:
             return
         name, arg = parts[0].lower(), (parts[1] if len(parts) > 1 else "")
         c = self.cfg
-        if name == "photo":
+        if name == "photoe":
             if m.chat.type != ChatType.PRIVATE or m.chat.id == self.me.id:
                 return await self.done(m, "❌ فقط در پی‌وی شخصی قابل استفاده است")
 
