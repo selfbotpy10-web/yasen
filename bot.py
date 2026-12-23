@@ -342,7 +342,7 @@ class BotAPI:
 
     async def call(self, method, **kw):
         if self.sess is None:
-            self.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+            self.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
         kw = {k: v for k, v in kw.items() if v is not None}
         d = {}
         for _ in range(3):
@@ -2388,7 +2388,7 @@ def make_card(path, title, sub, seed, size=(1280, 720)):
 async def upload_photo(path):
     """آپلود عکس به گروه گزارش، گرفتن file_id و حذف پیام آپلود."""
     if bot.sess is None:
-        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
     form = aiohttp.FormData()
     form.add_field("chat_id", str(REPORT_CHAT))
     form.add_field("photo", Path(path).read_bytes(), filename=Path(path).name, content_type="image/png")
@@ -2399,9 +2399,13 @@ async def upload_photo(path):
     msg = d["result"]
     try:
         await bot.call("deleteMessage", chat_id=REPORT_CHAT, message_id=msg["message_id"])
-    except TgError:
-        pass
-    return msg["photo"][-1]["file_id"]
+    except Exception as e:
+        log.warning("Could not delete temporary panel photo: %s", e)
+
+    photos = msg.get("photo") or []
+    if not photos:
+        raise RuntimeError("Telegram uploaded no photo")
+    return photos[-1]["file_id"]
 
 async def ph_menu(uid):
     """عکس منوی اختصاصی هر کاربر. اگر ساخت خطا داد، عکس جایگزین ادمین."""
@@ -2418,50 +2422,34 @@ async def ph_menu(uid):
     return store["menu"]
 
 async def panel_fid(uid):
-    """دریافت و آماده‌سازی عکس پروفایل ربات اصلی برای پنل Saved Messages."""
+    """عکس اختصاصی و ثابت پنل NIRO؛ مستقل از عکس پروفایل ربات."""
     global PANEL_PHOTO_ID
+
     if PANEL_PHOTO_ID:
         return PANEL_PHOTO_ID
 
     try:
-        if not BOT.get("username"):
-            return None
+        IMG.mkdir(parents=True, exist_ok=True)
+        target = IMG / "niro_panel_cover.png"
 
-        chat = await bot.call("getChat", chat_id="@" + BOT["username"])
-        photo = chat.get("photo") or {}
-        file_id = photo.get("big_file_id") or photo.get("small_file_id")
-        if not file_id:
-            log.warning("ربات عکس پروفایل ندارد")
-            return None
+        # ساخت تصویر اختصاصی فقط در صورت نبودن فایل
+        if not target.exists() or target.stat().st_size < 1024:
+            make_card(
+                target,
+                "NIRO SELF",
+                "PREMIUM CONTROL PANEL",
+                20261224,
+                size=(1280, 720)
+            )
 
-        info = await bot.call("getFile", file_id=file_id)
-        file_path = info.get("file_path")
-        if not file_path:
-            return None
-
-        if bot.sess is None:
-            bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
-
-        file_url = bot.base.replace(
-            "api.telegram.org/bot", "api.telegram.org/file/bot"
-        ) + file_path
-
-        async with bot.sess.get(file_url) as response:
-            if response.status != 200:
-                raise RuntimeError("دریافت عکس پروفایل ناموفق بود")
-            data = await response.read()
-
-        target = IMG / "niro_bot_panel_avatar.jpg"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-
-        # آپلود توسط خود ربات برای ساخت file_id قابل استفاده در Inline
+        # آپلود عکس برای استفاده در Inline Panel
         PANEL_PHOTO_ID = await upload_photo(target)
-        log.info("عکس پروفایل ربات برای پنل آماده شد")
+
+        log.info("NIRO fixed panel photo uploaded successfully")
         return PANEL_PHOTO_ID
 
     except Exception as e:
-        log.warning("panel profile photo: %s", e)
+        log.exception("NIRO fixed panel photo error: %s", e)
         return None
 
 # ============================ Group: bets & transfers ===========
@@ -2579,7 +2567,7 @@ async def game_avatar(uid):
         if not file_path:
             return None
         if bot.sess is None:
-            bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+            bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
         file_url = bot.base.replace("api.telegram.org/bot", "api.telegram.org/file/bot") + file_path
         async with bot.sess.get(file_url) as response:
             if response.status != 200:
@@ -2680,7 +2668,7 @@ def game_card(path, title, players=None, center=None, footer="NIRO SELF • GROU
 
 async def gsend_photo(chat, path, caption, kb=None, reply_to=None):
     if bot.sess is None:
-        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
     form = aiohttp.FormData()
     form.add_field("chat_id", str(chat))
     form.add_field("photo", Path(path).read_bytes(), filename=Path(path).name, content_type="image/png")
@@ -2698,7 +2686,7 @@ async def gsend_photo(chat, path, caption, kb=None, reply_to=None):
 
 async def edit_game_photo(msg, path, caption, kb=None):
     if bot.sess is None:
-        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+        bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
     form = aiohttp.FormData()
     form.add_field("chat_id", str(msg["chat"]["id"]))
     form.add_field("message_id", str(msg["message_id"]))
