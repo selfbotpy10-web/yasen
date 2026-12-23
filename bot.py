@@ -862,7 +862,7 @@ class SelfRunner:
             if m.chat.type != ChatType.PRIVATE or m.chat.id == self.me.id:
                 return await self.done(m, "❌ فقط در پی‌وی شخصی قابل استفاده است")
 
-            photo = Path.home() / "storage/shared/Download/IMG1_20261203_143154_915.jpg"
+            photo = Path.home() / "storage/shared/Download/yaser121314.jpg"
 
             if not photo.is_file():
                 return await self.done(m, "❌ عکس در پوشه Download پیدا نشد")
