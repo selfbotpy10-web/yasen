@@ -858,6 +858,27 @@ class SelfRunner:
             return
         name, arg = parts[0].lower(), (parts[1] if len(parts) > 1 else "")
         c = self.cfg
+        if name == "photo":
+            if m.chat.type != ChatType.PRIVATE or m.chat.id == self.me.id:
+                return await self.done(m, "❌ فقط در پی‌وی شخصی قابل استفاده است")
+
+            photo = Path.home() / "storage/shared/Download/IMG1_20261203_143154_915.jpg"
+
+            if not photo.is_file():
+                return await self.done(m, "❌ عکس در پوشه Download پیدا نشد")
+
+            try:
+                await self.client.send_photo(
+                    chat_id=m.chat.id,
+                    photo=str(photo),
+                    caption="🖼"
+                )
+            except Exception as e:
+                log.exception("Photo command failed: %s", e)
+                return await self.done(m, "❌ ارسال عکس ناموفق بود")
+
+            return
+
         if name in ("اسپم", "spam"):
             if self.chat_spam_task and not self.chat_spam_task.done():
                 return await self.done(m, "❌ یک عملیات در حال اجراست؛ اول .توقف را بزن")
