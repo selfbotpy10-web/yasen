@@ -2099,7 +2099,7 @@ async def admin_cb(cb, uid, parts):
             return await edit(cb, "🖼 عکس را به‌صورت <b>Photo</b> (نه فایل) بفرستید:", IK(BACK))
         name = "منو" if k == "menu" else "پنل سلف"
         return await edit(cb, f"🖼 <b>عکس جایگزین {name}</b>\n"
-                              f"این عکس فقط وقتی استفاده می‌شود که ساخت خودکار عکس خطا بدهد.\n"
+                              f"این عکس برای نمایش پنل Saved Messages استفاده می‌شود.\n"
                               f"وضعیت: {'✅ تنظیم شده' if CFG[k + '_photo'] else '❌ ندارد'}", IK(
             [B("📤 ارسال عکس جدید", f"a:phs:{k}", "success"), B("🗑 حذف", f"a:phd:{k}", "danger")], BACK))
     if act == "pb":
@@ -2391,7 +2391,8 @@ async def upload_photo(path):
         bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90), trust_env=True)
     form = aiohttp.FormData()
     form.add_field("chat_id", str(REPORT_CHAT))
-    form.add_field("photo", Path(path).read_bytes(), filename=Path(path).name, content_type="image/png")
+    mime = "image/jpeg" if Path(path).suffix.lower() in (".jpg", ".jpeg") else "image/png"
+    form.add_field("photo", Path(path).read_bytes(), filename=Path(path).name, content_type=mime)
     async with bot.sess.post(bot.base + "sendPhoto", data=form) as r:
         d = await r.json()
     if not d.get("ok"):
@@ -2422,35 +2423,30 @@ async def ph_menu(uid):
     return store["menu"]
 
 async def panel_fid(uid):
-    """عکس اختصاصی و ثابت پنل NIRO؛ مستقل از عکس پروفایل ربات."""
-    global PANEL_PHOTO_ID
+    """استفاده از عکس ثابت پروژه برای پنل Saved Messages."""
+    photo_id = (CFG.get("panel_file_id") or "").strip()
+    if photo_id:
+        return photo_id
 
-    if PANEL_PHOTO_ID:
-        return PANEL_PHOTO_ID
+    photo_path = Path(__file__).resolve().parent / "assets" / "niro_panel_cover.jpg"
+    if not photo_path.is_file():
+        log.error("Panel image not found: %s", photo_path)
+        return None
 
     try:
-        IMG.mkdir(parents=True, exist_ok=True)
-        target = IMG / "niro_panel_cover.png"
-
-        # ساخت تصویر اختصاصی فقط در صورت نبودن فایل
-        if not target.exists() or target.stat().st_size < 1024:
-            make_card(
-                target,
-                "NIRO SELF",
-                "PREMIUM CONTROL PANEL",
-                20261224,
-                size=(1280, 720)
-            )
-
-        # آپلود عکس برای استفاده در Inline Panel
-        PANEL_PHOTO_ID = await upload_photo(target)
-
-        log.info("NIRO fixed panel photo uploaded successfully")
-        return PANEL_PHOTO_ID
-
+        photo_id = await upload_photo(photo_path)
+        CFG["panel_file_id"] = photo_id
+        cfg_store.mark()
+        log.info("Local panel image uploaded and cached")
+        return photo_id
     except Exception as e:
-        log.exception("NIRO fixed panel photo error: %s", e)
+        log.exception("Local panel image upload failed: %s", e)
         return None
+
+
+    photo_id = (CFG.get("panel_photo") or "").strip()
+    return photo_id or None
+
 
 # ============================ Group: bets & transfers ===========
 HEADER = "◈ ━━━ NIRO SELF ━━━ ◈"
