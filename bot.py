@@ -1711,8 +1711,8 @@ async def on_step(uid, m, text, st):
         try:
             if n == "act_code":
                 digits = re.sub(r"\D", "", text)
-                if len(digits) != 5:
-                    return await send(uid, "⚠️ فرمت درست: <code>1.2.3.4.5</code>")
+                if len(digits) not in (5, 6):
+                    return await send(uid, "⚠️ کد ورود باید ۵ یا ۶ رقم باشد؛ مثال: <code>1.2.3.4.5.6</code>")
                 await t["cl"].sign_in(t["phone"], t["hash"], digits)
             else:
                 await t["cl"].check_password(text)
