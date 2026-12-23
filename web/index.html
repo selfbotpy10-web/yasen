@@ -1,8 +1,462 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#090914"><title>NIRO • Control</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
-@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
-:root{--bg:#080812;--panel:#111122;--panel2:#17172b;--line:#292943;--muted:#9898b8;--text:#f5f4ff;--purple:#8b5cf6;--pink:#e879f9;--cyan:#67e8f9;--gold:#f6c76b;--green:#5ee6b0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#352064 0,transparent 38%),radial-gradient(ellipse at -10% 35%,#102c46 0,transparent 30%),var(--bg);color:var(--text);font-family:Vazirmatn,system-ui,sans-serif;min-height:100vh;padding-bottom:100px}.wrap{max-width:540px;margin:auto;padding:18px 16px 26px}.top{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 22px}.brand{display:flex;align-items:center;gap:10px}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#5b21b6 65%,#312e81);display:grid;place-items:center;box-shadow:0 8px 30px #8b5cf655;font-size:23px}.brand b{font-size:18px;letter-spacing:2px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.6px}.live{font-size:11px;color:var(--green);background:#12382e;border:1px solid #27634e;padding:7px 10px;border-radius:20px}.hero{position:relative;overflow:hidden;border:1px solid #6550a3aa;border-radius:27px;padding:22px;background:linear-gradient(120deg,#29184d 0%,#17152f 53%,#10293a 100%);box-shadow:0 18px 55px #0008}.hero:after{content:'✦';position:absolute;font-size:150px;color:#ffffff0a;left:12px;top:-32px}.eyebrow{color:#d7c6ff;font-size:11px}.hello{font-size:23px;font-weight:800;margin:5px 0 17px}.balance-label{font-size:12px;color:#c4b5fd}.balance{font-size:35px;font-weight:900;letter-spacing:.3px;margin:0 0 4px}.diamond{color:var(--cyan)}.hero-foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font-size:11px;color:#d2c9ef}.pill{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:7px 11px}.section-head{display:flex;align-items:center;justify-content:space-between;margin:23px 3px 12px}.section-head b{font-size:15px}.section-head span{font-size:11px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat,.tile,.panel{background:linear-gradient(145deg,#17172a,#10101d);border:1px solid var(--line);border-radius:18px;padding:14px}.stat .ico{font-size:18px}.stat b{display:block;font-size:17px;margin-top:7px}.stat small{color:var(--muted);font-size:10px}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tile{min-height:112px;text-align:right;cursor:pointer;color:var(--text);font:inherit;transition:.18s}.tile:active,.nav button:active,.action:active{transform:scale(.97)}.tile .ico{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:#8b5cf622;color:#c4b5fd;font-size:19px;margin-bottom:10px}.tile b{font-size:13px;display:block}.tile small{color:var(--muted);font-size:10px}.panel{margin-top:10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.muted{color:var(--muted);font-size:11px}.action{border:0;border-radius:13px;padding:12px 15px;background:linear-gradient(110deg,#8b5cf6,#6d45d6);color:white;font:700 12px Vazirmatn;cursor:pointer;box-shadow:0 7px 22px #8b5cf633}.action.secondary{background:#24243b;border:1px solid #3a3a59;box-shadow:none}.action:disabled{opacity:.45;cursor:not-allowed}.nav{position:fixed;z-index:10;bottom:0;left:0;right:0;background:#0b0b17ed;backdrop-filter:blur(18px);border-top:1px solid #292943;padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center}.navin{width:100%;max-width:540px;display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.nav button{background:transparent;border:0;color:#8989a8;font:500 10px Vazirmatn;padding:7px 2px;border-radius:12px;cursor:pointer}.nav button span{display:block;font-size:19px;margin-bottom:2px}.nav button.active{color:#c4b5fd;background:#8b5cf61b}.page{display:none}.page.active{display:block}.profile{display:flex;align-items:center;gap:13px}.avatar{width:58px;height:58px;border-radius:20px;object-fit:cover;background:linear-gradient(135deg,#8b5cf6,#164e63);display:grid;place-items:center;font-size:24px}.listitem{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #292943}.listitem:last-child{border:0}.toast{position:fixed;top:15px;left:50%;transform:translate(-50%,-140%);background:#24243b;border:1px solid #555579;border-radius:14px;padding:11px 16px;font-size:12px;z-index:30;transition:.25s;max-width:90%;text-align:center}.toast.show{transform:translate(-50%,0)}.loading{opacity:.6;pointer-events:none}.error{color:#fda4af}.tag{font-size:10px;color:var(--cyan);background:#164e6338;padding:5px 8px;border-radius:9px}.empty{text-align:center;color:var(--muted);font-size:12px;padding:24px 8px}.subhead{font-size:12px;color:#c4b5fd;margin:2px 0 10px}.linkbox{direction:ltr;word-break:break-all;background:#0b0b17;border:1px dashed #555579;border-radius:12px;padding:11px;font-size:11px;color:#d7c6ff;margin:10px 0}
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#090914"><title>NIRO • Control</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
+
+:root{
+--bg:#090806;
+--panel:#17130e;
+--panel2:#211a11;
+--line:#62451f;
+--muted:#b6a58d;
+--text:#fffaf0;
+--orange:#ff851b;
+--gold:#f6c66b;
+--gold2:#ffe5a6;
+--white:#fffdf8;
+--green:#73e5ae;
+--shadow:0 15px 45px #0009;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+margin:0;color:var(--text);
+font-family:Vazirmatn,system-ui,sans-serif;
+min-height:100vh;padding-bottom:105px;
+background:
+radial-gradient(ellipse at 85% -5%,#8b4c163b,transparent 38%),
+radial-gradient(ellipse at 0% 40%,#c17a1b16,transparent 34%),
+linear-gradient(145deg,#090806,#100d09 55%,#080706);
+}
+button,input{font-family:inherit}
+button{ -webkit-tap-highlight-color:transparent }
+.wrap{max-width:540px;margin:auto;padding:18px 15px 30px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 22px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{
+width:49px;height:49px;border-radius:17px;
+display:grid;place-items:center;font-size:25px;
+color:#2a1706;
+background:linear-gradient(145deg,#fff0bd,#e8a63e 48%,#a95a0b);
+border:1px solid #ffe2a0;
+box-shadow:0 0 25px #e99a384c,inset 0 2px 5px #fff9;
+animation:logoGlow 3s ease-in-out infinite;
+}
+.brand b{font-size:20px;letter-spacing:2px;color:var(--gold2)}
+.brand small{display:block;color:#c3a77d;font-size:9px;letter-spacing:2px}
+.live{
+font-size:10px;color:#9af0bc;
+background:#173323;border:1px solid #4b9b68;
+padding:7px 11px;border-radius:30px;
+box-shadow:0 0 15px #4b9b6822
+}
+.hero{
+position:relative;overflow:hidden;
+border:1px solid #b17a36;
+border-radius:27px;padding:23px;
+background:
+radial-gradient(circle at 95% 5%,#ffad3830,transparent 38%),
+linear-gradient(125deg,#352312,#1b150e 55%,#100e0a);
+box-shadow:0 18px 55px #000a,0 0 24px #d78b2520,inset 0 1px #ffe4a044;
+}
+.hero:before{
+content:"";position:absolute;inset:0;pointer-events:none;
+background:linear-gradient(115deg,transparent 25%,#ffffff09 45%,transparent 65%);
+transform:translateX(-100%);animation:shine 7s infinite;
+}
+.hero:after{
+content:"✦";position:absolute;left:12px;top:-36px;
+font-size:155px;color:#f6c66b0c;pointer-events:none
+}
+.eyebrow{color:#f6c66b;font-size:11px;position:relative}
+.hello{font-size:23px;font-weight:900;margin:7px 0 18px;color:#fff8e9;position:relative}
+.balance-label{font-size:12px;color:#e7c995}
+.balance{font-size:35px;font-weight:900;letter-spacing:.4px;margin:0 0 4px;color:#fff3d4;text-shadow:0 0 24px #f3ad4a38}
+.diamond{color:#ffb43c;text-shadow:0 0 16px #ff9c25}
+.hero-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:17px;font-size:11px;color:#e9d6b5}
+.pill{background:#ffffff0c;border:1px solid #d5a65c55;border-radius:25px;padding:7px 11px}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:25px 3px 13px}
+.section-head b{font-size:15px;color:#ffe0a3}
+.section-head span{font-size:10px;color:#bba27c}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat,.tile,.panel{
+background:linear-gradient(145deg,#211a12,#13100c);
+border:1px solid #62451f;border-radius:19px;padding:14px;
+box-shadow:0 9px 24px #0005,inset 0 1px #ffffff0b;
+}
+.stat{transition:.3s}
+.stat:active{transform:scale(.96)}
+.stat .ico{font-size:20px;filter:drop-shadow(0 0 7px #f5ad42)}
+.stat b{display:block;font-size:17px;margin-top:7px;color:#ffe0a0}
+.stat small{color:#b9a58a;font-size:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tile{
+min-height:115px;text-align:right;cursor:pointer;color:var(--text);
+font:inherit;position:relative;overflow:hidden;
+transition:transform .25s,border-color .25s,box-shadow .25s;
+}
+.tile:before{
+content:"";position:absolute;inset:0;opacity:0;
+background:linear-gradient(120deg,#ffb13b18,transparent 70%);
+transition:.3s
+}
+.tile:hover:before,.tile:active:before{opacity:1}
+.tile:active,.nav button:active,.action:active{transform:scale(.95)}
+.tile:hover{border-color:#e5a846;box-shadow:0 0 22px #d88b2522}
+.tile .ico{
+width:41px;height:41px;border-radius:14px;
+display:grid;place-items:center;
+background:linear-gradient(145deg,#704314,#2d1d0c);
+border:1px solid #d89c45;color:#ffe0a0;
+font-size:20px;margin-bottom:10px;
+box-shadow:0 5px 16px #0006,0 0 12px #e8a33b20;
+}
+.tile b{font-size:13px;display:block;color:#fff0d1}
+.tile small{color:#b9a58a;font-size:10px}
+.panel{margin-top:11px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.muted{color:var(--muted);font-size:11px}
+.action{
+position:relative;overflow:hidden;
+border:1px solid #ffe1a0;border-radius:14px;
+padding:12px 16px;
+background:linear-gradient(115deg,#ff9d27,#d97712 48%,#f6c66b);
+color:#241404;font:900 12px Vazirmatn;
+cursor:pointer;
+box-shadow:0 7px 23px #d9821b38,inset 0 1px #fff9;
+transition:transform .2s,filter .2s,box-shadow .2s;
+}
+.action:before{
+content:"";position:absolute;top:-50%;left:-80%;
+width:45%;height:200%;
+transform:rotate(25deg);
+background:linear-gradient(90deg,transparent,#ffffff70,transparent);
+transition:left .6s;
+}
+.action:hover:before{left:140%}
+.action:hover{filter:brightness(1.12);box-shadow:0 9px 30px #ed9a3155}
+.action:active{transform:scale(.96)}
+.action.secondary{
+background:linear-gradient(145deg,#302416,#1c160f);
+border:1px solid #9b6b2d;color:#ffdfa2;
+box-shadow:inset 0 1px #ffffff12,0 6px 16px #0005;
+}
+.action:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}
+.nav{
+position:fixed;z-index:10;bottom:0;left:0;right:0;
+background:#100d09ed;backdrop-filter:blur(22px);
+border-top:1px solid #765329;
+padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
+display:flex;justify-content:center;
+box-shadow:0 -10px 35px #0008;
+}
+.navin{width:100%;max-width:540px;display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.nav button{
+background:transparent;border:1px solid transparent;
+color:#a9977d;font:600 10px Vazirmatn;
+padding:8px 2px;border-radius:14px;cursor:pointer;transition:.25s;
+}
+.nav button span{display:block;font-size:20px;margin-bottom:3px}
+.nav button.active{
+color:#ffe0a0;
+background:linear-gradient(145deg,#70471945,#d28a2420);
+border-color:#b17a3655;
+box-shadow:0 0 18px #d18b2a1c,inset 0 1px #ffffff12;
+}
+.page{display:none;animation:pageIn .35s ease}
+.page.active{display:block}
+.profile{display:flex;align-items:center;gap:13px}
+.avatar{
+width:58px;height:58px;border-radius:20px;object-fit:cover;
+background:linear-gradient(135deg,#f7c66c,#8b4b13);
+border:2px solid #e9b45b;box-shadow:0 0 18px #e6a34244;
+}
+.listitem{
+display:flex;justify-content:space-between;align-items:center;
+gap:10px;padding:14px 0;border-bottom:1px solid #59402066;
+}
+.listitem:last-child{border:0}
+.toast{
+position:fixed;top:15px;left:50%;
+transform:translate(-50%,-150%);
+background:linear-gradient(145deg,#352414,#17110a);
+border:1px solid #d59b48;border-radius:15px;
+padding:12px 17px;font-size:12px;z-index:30;
+transition:.3s;max-width:90%;text-align:center;
+box-shadow:0 12px 35px #0009;color:#fff0d2;
+}
+.toast.show{transform:translate(-50%,0)}
+.loading{opacity:.6;pointer-events:none}
+.error{color:#ff9c83}
+.tag{
+font-size:10px;color:#ffe0a0;
+background:#9a621c38;border:1px solid #b982354d;
+padding:5px 9px;border-radius:10px;
+}
+.empty{text-align:center;color:#b9a58a;font-size:12px;padding:24px 8px}
+.subhead{font-size:12px;color:#f0c77e;margin:2px 0 10px}
+.linkbox{
+direction:ltr;word-break:break-all;
+background:#0e0b08;border:1px dashed #a77a3d;
+border-radius:13px;padding:12px;font-size:11px;
+color:#ffe0a0;margin:10px 0;
+}
+input{
+accent-color:#f0a52f;
+}
+input:focus{
+outline:none!important;border-color:#e9ae4d!important;
+box-shadow:0 0 0 3px #e9ae4d22,0 0 18px #e9ae4d20;
+}
+button:focus-visible{
+outline:2px solid #ffce78;outline-offset:3px;
+}
+@keyframes shine{
+0%,65%{transform:translateX(-100%)}
+100%{transform:translateX(150%)}
+}
+@keyframes logoGlow{
+0%,100%{box-shadow:0 0 18px #e99a3830}
+50%{box-shadow:0 0 32px #e99a3870}
+}
+@keyframes pageIn{
+from{opacity:0;transform:translateY(9px)}
+to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+
+/* NIRO NEON LUXURY THEME V2 */
+:root {
+  --bg:#070707;
+  --panel:#15100d;
+  --panel2:#21140e;
+  --line:#ff781f;
+  --muted:#c5b09c;
+  --text:#fff8ef;
+  --orange:#ff6500;
+  --gold:#ffc247;
+  --gold2:#ffe6a3;
+  --white:#fffdf8;
+  --shadow:0 15px 45px #000c;
+}
+body {
+  background:
+    radial-gradient(ellipse at 90% 0%,#ff650035,transparent 36%),
+    radial-gradient(ellipse at 0% 45%,#ff9d171c,transparent 34%),
+    radial-gradient(ellipse at 50% 100%,#9d390f18,transparent 42%),
+    linear-gradient(145deg,#050505,#100b08 55%,#050505);
+  background-attachment:fixed;
+}
+.top { margin-bottom:25px; }
+.brand b {
+  color:#ffe2a0;
+  text-shadow:0 0 12px #ff8a26aa,0 0 28px #ff650055;
+}
+.brand small { color:#ffad55; }
+.logo {
+  color:#281000;
+  background:linear-gradient(145deg,#fff4c5 0%,#ffc247 35%,#ff790d 72%,#b84300 100%);
+  border:1px solid #fff0b0;
+  box-shadow:0 0 15px #ff790d99,0 0 35px #ff650055,inset 0 2px 7px #fff;
+  animation:neonLogo 2.6s ease-in-out infinite;
+}
+.live {
+  color:#ffd18a;
+  background:#ff780d18;
+  border:1px solid #ff8a3c88;
+  box-shadow:0 0 15px #ff650033,inset 0 0 12px #ff8a2515;
+}
+.hero {
+  border:1px solid #ff9a3c;
+  background:
+    radial-gradient(circle at 95% 5%,#ff8a3c45,transparent 40%),
+    radial-gradient(circle at 5% 100%,#ffc24717,transparent 45%),
+    linear-gradient(130deg,#351707,#1c1009 55%,#100b08);
+  box-shadow:0 18px 50px #000b,0 0 22px #ff6b1733,
+    0 0 48px #ff9a1712,inset 0 1px #fff2c766;
+}
+.hero:after { color:#ffb13b16; }
+.eyebrow,.section-head b,.subhead {
+  color:#ffd17b;
+  text-shadow:0 0 13px #ff850044;
+}
+.hello {
+  color:#fff5e6;
+  text-shadow:0 0 18px #ff8a2630;
+}
+.balance {
+  color:#fff0c7;
+  text-shadow:0 0 12px #ff9b37aa,0 0 30px #ff650044;
+}
+.diamond {
+  color:#ffc247;
+  filter:drop-shadow(0 0 8px #ff9b20);
+}
+.pill,.tag {
+  color:#ffdda0;
+  background:linear-gradient(120deg,#ff8a261c,#ffc2470b);
+  border:1px solid #ffad4b66;
+  box-shadow:inset 0 1px #fff2;
+}
+.stat,.tile,.panel {
+  background:
+    radial-gradient(circle at 100% 0%,#ff851b12,transparent 55%),
+    linear-gradient(145deg,#21140e,#100c09);
+  border:1px solid #a95b2b88;
+  box-shadow:0 10px 28px #0008,inset 0 1px #fff2,
+    0 0 15px #ff6b1710;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.stat { transition:transform .3s,border-color .3s,box-shadow .3s; }
+.stat:active { transform:scale(.96); }
+.stat b { color:#ffcf72;text-shadow:0 0 12px #ff9a2844; }
+.stat .ico { filter:drop-shadow(0 0 9px #ff790d); }
+.tile {
+  border-color:#a95b2b88;
+  transition:transform .28s,border-color .28s,box-shadow .28s,filter .28s;
+}
+.tile:before {
+  background:linear-gradient(120deg,#ff8a2630,#ffc2470b,transparent 75%);
+}
+.tile:hover,.tile:focus-visible {
+  border-color:#ffb14a;
+  box-shadow:0 0 12px #ff741d55,0 0 30px #ff741d22,inset 0 0 18px #ff8a2610;
+  transform:translateY(-3px);
+}
+.tile .ico {
+  color:#fff0c2;
+  background:linear-gradient(145deg,#ff9b2c,#b74708 75%);
+  border:1px solid #ffd17b;
+  box-shadow:0 0 12px #ff741d66,inset 0 1px #fff9;
+}
+.tile b { color:#fff0d6; }
+.action {
+  color:#281000;
+  border:1px solid #ffe4a1;
+  background:linear-gradient(115deg,#ffb13b 0%,#ff790d 42%,#ff5b00 70%,#ffc247 100%);
+  background-size:200% 200%;
+  box-shadow:0 5px 18px #ff650055,0 0 22px #ff790d35,
+    inset 0 1px 2px #fff;
+  text-shadow:0 1px #fff5;
+  animation:neonButton 5s ease infinite;
+}
+.action:before {
+  background:linear-gradient(90deg,transparent,#ffffffaa,transparent);
+}
+.action:hover {
+  filter:brightness(1.16);
+  box-shadow:0 8px 25px #ff650077,0 0 32px #ff8a2666,inset 0 1px #fff;
+  transform:translateY(-2px);
+}
+.action:active {
+  transform:scale(.95);
+  filter:brightness(1.25);
+}
+.action.secondary {
+  color:#ffdda0;
+  border:1px solid #ff9c43;
+  background:linear-gradient(145deg,#3a1d0c,#1b100a);
+  box-shadow:0 0 14px #ff721d25,inset 0 1px #fff2;
+  text-shadow:0 0 10px #ff9b3a55;
+  animation:none;
+}
+.action.secondary:hover {
+  background:linear-gradient(145deg,#57270d,#241309);
+  box-shadow:0 0 22px #ff721d55,inset 0 1px #fff3;
+}
+.nav {
+  background:#0a0706ed;
+  border-top:1px solid #ff8b3c99;
+  box-shadow:0 -8px 35px #000b,0 0 25px #ff650022;
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+}
+.nav button { transition:all .25s ease; }
+.nav button.active {
+  color:#ffd27b;
+  background:linear-gradient(145deg,#ff7b252d,#ffc24713);
+  border-color:#ff9d4b77;
+  box-shadow:0 0 13px #ff761d33,inset 0 1px #fff2;
+  text-shadow:0 0 12px #ff9b3a88;
+}
+.nav button.active span {
+  color:#ffb23f;
+  filter:drop-shadow(0 0 7px #ff790d);
+}
+.nav button:active { transform:scale(.91); }
+.page.active { animation:neonPageIn .38s ease both; }
+.avatar {
+  border-color:#ffc247;
+  box-shadow:0 0 14px #ff8a2677,0 0 28px #ff650022;
+}
+.listitem { border-bottom-color:#ff8a262b; }
+.linkbox {
+  color:#ffdc9b;
+  background:#0a0705;
+  border:1px dashed #ff9b43;
+  box-shadow:inset 0 0 18px #ff75120c,0 0 12px #ff751214;
+}
+input {
+  accent-color:#ff790d;
+  color:#fff1dd;
+  background:#100b08;
+  border:1px solid #a95b2b88;
+  border-radius:12px;
+}
+input:focus {
+  border-color:#ff9b43!important;
+  box-shadow:0 0 0 3px #ff8a262b,0 0 20px #ff790d33!important;
+}
+button:focus-visible {
+  outline:2px solid #ffc247;
+  outline-offset:3px;
+}
+.toast {
+  color:#fff2dc;
+  background:linear-gradient(145deg,#3b1d0c,#130c08);
+  border:1px solid #ffad4b;
+  box-shadow:0 12px 35px #000b,0 0 20px #ff791d33;
+}
+.empty { color:#d0ae88; }
+.muted,.section-head span { color:#c6aa8d; }
+
+@keyframes neonLogo {
+  0%,100% { box-shadow:0 0 13px #ff790d77,0 0 25px #ff650033,inset 0 2px 7px #fff; }
+  50% { box-shadow:0 0 22px #ff9a31cc,0 0 42px #ff650066,inset 0 2px 8px #fff; }
+}
+@keyframes neonButton {
+  0%,100% { background-position:0% 50%; }
+  50% { background-position:100% 50%; }
+}
+@keyframes neonPageIn {
+  from { opacity:0;transform:translateY(12px) scale(.99);filter:brightness(.8); }
+  to { opacity:1;transform:translateY(0) scale(1);filter:brightness(1); }
+}
+@media (max-width:380px) {
+  .wrap { padding-left:11px;padding-right:11px; }
+  .hero { padding:19px; }
+  .navin { gap:3px; }
+  .nav button { font-size:9px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .logo,.action { animation:none!important; }
+}
+
 </style></head><body><div class="wrap"><header class="top"><div class="brand"><div class="logo">♛</div><div><b>NIRO <span style="color:#c4b5fd">SELF</span></b><small>PREMIUM CONTROL CENTER</small></div></div><div class="live">● آنلاین</div></header>
-<section id="home" class="page active"><div class="hero"><div class="eyebrow">پنل اختصاصی شما</div><div class="hello" id="hello">سلام، خوش آمدی</div><div class="balance-label">موجودی کیف پول</div><div class="balance"><span id="balance">—</span> <span class="diamond">◆</span></div><div class="hero-foot"><span id="user-id">شناسه: —</span><span class="pill" id="self-status">وضعیت سلف: —</span></div></div>
+<section id="activation" class="page active">
+<div class="hero">
+<div class="eyebrow">NIRO SELF • PREMIUM ACCESS</div>
+<div class="hello">فعال‌سازی پنل اختصاصی ♛</div>
+<p class="muted">برای دسترسی به امکانات، ابتدا سلف خود را از طریق ربات اصلی فعال کنید.</p>
+<div class="hero-foot"><span>وضعیت سلف</span><b id="activation-status">در حال بررسی…</b></div>
+<div style="display:grid;gap:10px;margin-top:18px">
+<button class="action" onclick="openBot('activate')">🔐 فعال‌سازی سلف در ربات</button>
+<button class="action secondary" onclick="refreshStatus()">↻ بررسی دوباره وضعیت</button>
+</div></div>
+<div class="panel"><b>راهنمای فعال‌سازی</b>
+<p class="muted">مراحل ورود و تأیید در گفت‌وگوی خصوصی ربات انجام می‌شود. پس از فعال‌سازی به این صفحه برگردید و وضعیت را بررسی کنید.</p></div>
+</section>
+<section id="home" class="page"><div class="hero"><div class="eyebrow">پنل اختصاصی شما</div><div class="hello" id="hello">سلام، خوش آمدی</div><div class="balance-label">موجودی کیف پول</div><div class="balance"><span id="balance">—</span> <span class="diamond">◆</span></div><div class="hero-foot"><span id="user-id">شناسه: —</span><span class="pill" id="self-status">وضعیت سلف: —</span></div></div>
 <div class="section-head"><b>نمای کلی حساب</b><span>اطلاعات زنده</span></div><div class="stats"><div class="stat"><span class="ico">👥</span><b id="refs">—</b><small>دعوت موفق</small></div><div class="stat"><span class="ico">🎁</span><b id="daily">—</b><small>جایزه روزانه</small></div><div class="stat"><span class="ico">📅</span><b id="joined">—</b><small>عضویت</small></div></div>
 <div class="section-head"><b>دسترسی سریع</b><span>همه‌چیز در یک‌جا</span></div><div class="grid"><button class="tile" onclick="go('wallet')"><div class="ico">💎</div><b>کیف پول</b><small>موجودی و شارژ حساب</small></button><button class="tile" onclick="go('games')"><div class="ico">🎮</div><b>مرکز بازی</b><small>ورود به رقابت‌ها</small></button><button class="tile" onclick="go('invite')"><div class="ico">🎁</div><b>دعوت دوستان</b><small>لینک اختصاصی و پاداش</small></button><button class="tile" onclick="go('profile')"><div class="ico">👤</div><b>پروفایل من</b><small>مشخصات حساب</small></button></div>
 <div class="panel"><div class="row"><div><div class="subhead">جایزه روزانه</div><div style="font-size:12px" id="daily-desc">هر ۲۴ ساعت جایزه خود را دریافت کن.</div></div><button id="claim" class="action" onclick="claimDaily()">دریافت جایزه</button></div></div></section>
@@ -40,14 +494,60 @@
 <div id="agency-admin-list" class="empty">در حال دریافت…</div>
 </div>
 </section>
-</div><nav class="nav"><div class="navin"><button class="active" data-page="home" onclick="go('home')"><span>⌂</span>خانه</button><button data-page="wallet" onclick="go('wallet')"><span>◇</span>کیف پول</button><button data-page="games" onclick="go('games')"><span>⚔</span>بازی‌ها</button><button data-page="profile" onclick="go('profile')"><span>♙</span>پروفایل</button><button data-page="agency" onclick="go('agency')"><span>♛</span>نمایندگی</button></div></nav><div id="toast" class="toast"></div>
+</div><nav class="nav" id="main-nav" style="display:none"><div class="navin"><button class="active" data-page="home" onclick="go('home')"><span>⌂</span>خانه</button><button data-page="wallet" onclick="go('wallet')"><span>◇</span>کیف پول</button><button data-page="games" onclick="go('games')"><span>⚔</span>بازی‌ها</button><button data-page="profile" onclick="go('profile')"><span>♙</span>پروفایل</button><button data-page="agency" onclick="go('agency')"><span>♛</span>نمایندگی</button></div></nav><div id="toast" class="toast"></div>
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||'';let ME=null,REF=null,GROUP='';
 async function api(path,method='GET'){const r=await fetch(path,{method,headers:{'X-Telegram-Init-Data':initData,'Content-Type':'application/json'}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||'ارتباط با سرور برقرار نشد');return d}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
-function go(p){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));if(p==='games')loadGames();if(p==='invite')loadReferral();if(p==='wallet')fillWallet();if(p==='agency')loadAgency()}
+function go(p){
+if(!ME?.self_active)return toast('ابتدا سلف خود را فعال کنید');
+if(p==='agency'&&!ME?.is_admin)return toast('این بخش فقط برای مدیران است');
+document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));
+document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));
+if(p==='games')loadGames();if(p==='invite')loadReferral();if(p==='wallet')fillWallet();if(p==='agency')loadAgency()
+}
 function fillWallet(){if(!ME)return;document.getElementById('wallet-balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('wallet-value').textContent=Number(ME.balance).toLocaleString('en-US')+' 💎';document.getElementById('wallet-daily').textContent=ME.daily_reward+' 💎';document.getElementById('wallet-ref').textContent=REF?.reward??'—'}
 async function load(){try{const d=await api('/api/me');ME=d.user;GROUP=ME.game_group||'';document.getElementById('hello').textContent='سلام، '+ME.name+' 👋';document.getElementById('balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('user-id').textContent='شناسه: '+ME.id;document.getElementById('self-status').textContent=ME.self_status;document.getElementById('refs').textContent=ME.referrals;document.getElementById('daily').textContent=ME.daily_reward+' 💎';document.getElementById('joined').textContent=ME.joined_at;document.getElementById('claim').disabled=!ME.daily_ready;document.getElementById('claim').textContent=ME.daily_ready?'دریافت جایزه':'دریافت شده';document.getElementById('daily-desc').textContent=ME.daily_ready?'جایزه امروزت آماده دریافت است.':'جایزه امروز را دریافت کرده‌ای.';document.getElementById('profile-name').textContent=ME.name;document.getElementById('profile-user').textContent=ME.username?'@'+ME.username:'بدون نام کاربری';document.getElementById('profile-id').textContent=ME.id;document.getElementById('profile-joined').textContent=ME.joined_at;document.getElementById('profile-self').textContent=ME.self_status;document.getElementById('profile-role').textContent=ME.is_admin?'مدیر':'کاربر';if(ME.photo_url)document.getElementById('avatar').src=ME.photo_url;else document.getElementById('avatar').src='';fillWallet();}catch(e){toast(e.message);if(!initData)toast('این صفحه را از دکمه Mini App داخل ربات باز کن.')}}
+async function load(){
+try{
+const d=await api('/api/me');ME=d.user;GROUP=ME.game_group||'';
+const nav=document.getElementById('main-nav');
+const tab=document.querySelector('[data-page="agency"]');
+if(!ME.self_active){
+nav.style.display='none';
+document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='activation'));
+document.getElementById('activation-status').textContent=ME.self_status||'غیرفعال';
+return;
+}
+document.getElementById('activation').classList.remove('active');
+nav.style.display='';
+if(tab)tab.style.display=ME.is_admin?'':'none';
+document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='home'));
+document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page==='home'));
+document.getElementById('hello').textContent='سلام، '+ME.name+' 👋';
+document.getElementById('balance').textContent=Number(ME.balance).toLocaleString('en-US');
+document.getElementById('user-id').textContent='شناسه: '+ME.id;
+document.getElementById('self-status').textContent=ME.self_status;
+document.getElementById('refs').textContent=ME.referrals;
+document.getElementById('daily').textContent=ME.daily_reward+' 💎';
+document.getElementById('joined').textContent=ME.joined_at;
+document.getElementById('claim').disabled=!ME.daily_ready;
+document.getElementById('claim').textContent=ME.daily_ready?'دریافت جایزه':'دریافت شده';
+document.getElementById('daily-desc').textContent=ME.daily_ready?'جایزه امروزت آماده دریافت است.':'جایزه امروز را دریافت کرده‌ای.';
+document.getElementById('profile-name').textContent=ME.name;
+document.getElementById('profile-user').textContent=ME.username?'@'+ME.username:'بدون نام کاربری';
+document.getElementById('profile-id').textContent=ME.id;
+document.getElementById('profile-joined').textContent=ME.joined_at;
+document.getElementById('profile-self').textContent=ME.self_status;
+document.getElementById('profile-role').textContent=ME.is_admin?'مدیر':'کاربر';
+document.getElementById('avatar').src=ME.photo_url||'';
+fillWallet();
+}catch(e){toast(e.message);if(!initData)toast('این صفحه را از دکمه Mini App داخل ربات باز کن.')}
+}
+async function refreshStatus(){
+await load();
+if(ME?.self_active)toast('سلف فعال است؛ پنل باز شد');
+}
 async function claimDaily(){const b=document.getElementById('claim');b.disabled=true;try{const d=await api('/api/daily/claim','POST');toast(d.message);await load()}catch(e){toast(e.message);b.disabled=false}}
 async function loadReferral(){try{REF=await api('/api/referral');document.getElementById('invite-count').textContent=REF.count;document.getElementById('invite-reward').textContent=REF.reward+' 💎';document.getElementById('ref-link').textContent=REF.link;fillWallet()}catch(e){toast(e.message)}}
 function copyInvite(){if(!REF?.link)return toast('لینک آماده نیست');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(REF.link).then(()=>toast('لینک کپی شد')).catch(()=>toast('کپی انجام نشد'));else{const x=document.createElement('textarea');x.value=REF.link;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();toast('لینک کپی شد')}}
@@ -102,6 +602,7 @@ async function agencyRegister() {
   }
 }
 async function loadAgency() {
+  if (!ME?.is_admin) return toast('این بخش فقط برای مدیران است');
   const mine = document.getElementById('agency-mine');
   mine.textContent = 'در حال دریافت…';
   try {
@@ -178,6 +679,49 @@ async function agencyAdminAction(botId, action) {
 }
 // ================= END NIRO AGENCY MINI APP V1 =================
 
+
+
+let selfGateChecking = false;
+
+async function checkSelfGate() {
+  if (!initData || selfGateChecking) return;
+
+  selfGateChecking = true;
+  try {
+    const wasActive = !!ME?.self_active;
+    const d = await api('/api/me');
+    const nextUser = d.user;
+    const isActive = !!nextUser.self_active;
+    const changed = ME === null || wasActive !== isActive;
+
+    ME = nextUser;
+
+    const status = ME.self_status || 'نامشخص';
+    const selfLabel = document.getElementById('self-status');
+    const profileLabel = document.getElementById('profile-self');
+    const activationLabel = document.getElementById('activation-status');
+
+    if (selfLabel) selfLabel.textContent = status;
+    if (profileLabel) profileLabel.textContent = status;
+    if (activationLabel) activationLabel.textContent = status;
+
+    if (changed) {
+      await load();
+    }
+  } catch (e) {
+    // خطاهای موقت بررسی دوره‌ای بدون پیام تکراری نادیده گرفته می‌شوند.
+  } finally {
+    selfGateChecking = false;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    checkSelfGate();
+  }
+});
+
+setInterval(checkSelfGate, 20000);
 
 load();
 </script></body></html>

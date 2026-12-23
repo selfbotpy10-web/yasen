@@ -32,7 +32,7 @@ def env(k, d=""):
 
 BOT_TOKEN = env("BOT_TOKEN")
 REP_CHILD_MODE = env("NIRO_REP_CHILD", "0") == "1"
-REP_PRICE = 50000
+REP_PRICE = 500000
 API_ID = int(env("API_ID") or 0)
 API_HASH = env("API_HASH")
 ENV_OWNERS = {int(x) for x in re.findall(r"\d+", env("OWNERS"))}
@@ -142,6 +142,127 @@ if REP_CHILD_MODE:
 users_store = JStore("users.json", {})
 USERS = users_store.data
 selfs_store = JStore("selfs.json", {})
+
+# CHALLENGE_PATCH_V2
+challenge_store = JStore("referral_challenges.json", {
+    "active": None, "items": {}
+})
+CHALLENGES = challenge_store.data
+CHALLENGES.setdefault("active", None)
+CHALLENGES.setdefault("items", {})
+CH_DRAFT = {}
+
+def challenge_save():
+    challenge_store.mark()
+
+def challenge_bot_link(payload):
+    username = BOT.get("username", "")
+    return f"https://t.me/{username}?start={payload}" if username else ""
+
+def challenge_page():
+    cid = CHALLENGES.get("active")
+    c = CHALLENGES.get("items", {}).get(str(cid)) if cid else None
+    if c:
+        t = (
+            "🏆 <b>مدیریت چالش رفرال</b>\n\n"
+            f"وضعیت: {'🟢 فعال' if c.get('active') else '🔴 متوقف'}\n"
+            f"هدف: <b>{c.get('target', 0)}</b> رفرال\n"
+            f"جایزه: <b>{c.get('reward', 0)}</b> الماس\n"
+            f"شرکت‌کنندگان: <b>{len(c.get('participants', {}))}</b>\n"
+            f"رفرال‌های ثبت‌شده: <b>{len(c.get('claimed_users', {}))}</b>"
+        )
+        rows = []
+        if c.get("active"):
+            rows.append([B("⛔ توقف چالش", "a:chstop", "danger")])
+        rows.append([B("🔄 تازه‌سازی", "a:ch", "primary"), *BACK])
+        return t, IK(*rows)
+    return (
+        "🏆 <b>چالش رفرال</b>\n\nچالش فعالی وجود ندارد.",
+        IK([B("➕ ساخت چالش جدید", "a:chn", "success")], BACK)
+    )
+
+def challenge_join(uid, cid):
+    cid = str(cid)
+    c = CHALLENGES.get("items", {}).get(cid)
+    if not c or not c.get("active") or CHALLENGES.get("active") != cid:
+        return None
+    participants = c.setdefault("participants", {})
+    key = str(uid)
+    if key not in participants:
+        participants[key] = {"refs": 0, "paid": False, "joined": now()}
+        challenge_save()
+    return challenge_bot_link(f"chr_{cid}_{uid}"), c
+
+def challenge_record_referral(new_uid, cid, ref_uid):
+    cid, new_uid, ref_uid = str(cid), str(new_uid), str(ref_uid)
+    c = CHALLENGES.get("items", {}).get(cid)
+    if not c or not c.get("active") or CHALLENGES.get("active") != cid:
+        return False
+    if new_uid == ref_uid:
+        return False
+    claimed = c.setdefault("claimed_users", {})
+    if new_uid in claimed:
+        return False
+    participant = c.setdefault("participants", {}).get(ref_uid)
+    if not participant or ref_uid not in USERS or new_uid not in USERS:
+        return False
+
+    claimed[new_uid] = ref_uid
+    participant["refs"] = int(participant.get("refs", 0)) + 1
+    target = max(1, int(c.get("target", 1)))
+    reward = max(0, int(c.get("reward", 0)))
+
+    if participant["refs"] >= target and not participant.get("paid"):
+        participant["paid"] = True
+        USERS[ref_uid]["d"] = int(USERS[ref_uid].get("d", 0)) + reward
+        users_store.mark()
+        c.setdefault("winners", []).append(ref_uid)
+
+    challenge_save()
+    return True
+
+async def challenge_publish(admin_uid, message, target, reward):
+    if CHALLENGES.get("active"):
+        return "⛔ ابتدا چالش فعال را متوقف کنید."
+
+    cid = secrets.token_hex(4)
+    c = {
+        "id": cid, "active": True,
+        "target": int(target), "reward": int(reward),
+        "created": now(), "admin": int(admin_uid),
+        "participants": {}, "claimed_users": {}, "winners": [],
+        "sent": 0, "failed": 0
+    }
+    CHALLENGES["items"][cid] = c
+    CHALLENGES["active"] = cid
+    challenge_save()
+
+    kb = IK([B("🏆 پیوستن به چالش", url=challenge_bot_link(f"chj_{cid}"))])
+    sent = failed = 0
+    for user_id in list(USERS):
+        try:
+            await bot.call(
+                "copyMessage",
+                chat_id=int(user_id),
+                from_chat_id=int(admin_uid),
+                message_id=int(message["message_id"]),
+                reply_markup=kb
+            )
+            sent += 1
+        except Exception as e:
+            failed += 1
+            log.info("challenge broadcast failed for %s: %s", user_id, e)
+        await asyncio.sleep(0.04)
+
+    c["sent"], c["failed"] = sent, failed
+    challenge_save()
+    return (
+        "✅ <b>چالش ساخته شد.</b>\n"
+        f"هدف: <b>{target}</b> رفرال\n"
+        f"جایزه: <b>{reward}</b> الماس\n"
+        f"ارسال موفق: <b>{sent}</b>\n"
+        f"ناموفق: <b>{failed}</b>"
+    )
 SELFS = selfs_store.data
 
 def is_owner(u):
@@ -237,6 +358,7 @@ class BotAPI:
 
 bot = BotAPI(BOT_TOKEN or "0:x")
 BOT = {"id": 0, "username": ""}
+PANEL_PHOTO_ID = None
 
 # ============================ Keyboards =========================
 SYM = {
@@ -1383,26 +1505,47 @@ async def act_rep(uid):
     rows.append([B("🔙 منوی اصلی", "u:back", "danger")])
     return await menu_send(uid,
         "🔗 <b>اتصال ربات شخصی شما</b>\n\n"
-        "توکن ربات خود را از BotFather ارسال کنید. اطلاعات و موجودی ربات متصل‌شده مستقل خواهد بود.",
+        f"💎 هزینه ثبت هر نمایندگی: <b>{REP_PRICE:,} الماس</b>\n"
+        "برای ثبت ربات جدید، دکمه اتصال را بزنید و خرید را تأیید کنید.",
         IK(*rows))
 
 
 async def rep_begin(uid):
     if REP_CHILD_MODE:
         return await send(uid, "⛔ اتصال ربات دیگر از این ربات غیرفعال است.", main_kb(uid))
-    STEP[uid] = {"n": "rep_token"}
-    await send(uid,
-        "🔐 توکن ربات خود را از BotFather ارسال کنید.\n"
-        "پیام توکن پس از دریافت حذف می‌شود و توکن رمزنگاری‌شده ذخیره خواهد شد.\nلغو: /cancel",
-        main_kb(uid))
+    balance = int(USERS[str(uid)].get("d", 0))
+    if balance < REP_PRICE:
+        return await send(
+            uid,
+            f"❌ الماس کافی ندارید.\n"
+            f"💎 هزینه نمایندگی: {REP_PRICE:,}\n"
+            f"💎 موجودی شما: {balance:,}\n"
+            f"کمبود: {REP_PRICE - balance:,} الماس",
+            IK([B("💎 خرید الماس", "u:buy", "success")],
+               [B("🔙 بازگشت", "u:rep:list", "danger")])
+        )
+    return await send(
+        uid,
+        f"🤖 <b>خرید و اتصال نمایندگی</b>\n\n"
+        f"💎 هزینه: <b>{REP_PRICE:,} الماس</b>\n"
+        f"💎 موجودی فعلی: <b>{balance:,} الماس</b>\n\n"
+        "پس از تأیید، توکن ربات را از BotFather دریافت می‌کنیم. "
+        "الماس فقط پس از اتصال و اجرای موفق ربات کسر می‌شود.",
+        IK([B("✅ تأیید و ادامه", "u:rep:confirm", "success")],
+           [B("❌ انصراف", "u:rep:list", "danger")])
+    )
 
 
 async def rep_add_token(uid, m, text):
     STEP.pop(uid, None)
     await delete_msg(m)
+
     token = text.strip()
     if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", token):
         return await send(uid, "❌ قالب توکن درست نیست. دوباره تلاش کنید.", main_kb(uid))
+
+    if int(USERS[str(uid)].get("d", 0)) < REP_PRICE:
+        return await send(uid, "❌ موجودی الماس شما برای خرید نمایندگی کافی نیست.", main_kb(uid))
 
     test = BotAPI(token)
     try:
@@ -1428,17 +1571,52 @@ async def rep_add_token(uid, m, text):
 
     try:
         await start_rep(bid)
-        REPS[bid]["running"] = True
-        rep_store.mark()
-        result = "🟢 ربات متصل و اجرا شد."
     except Exception as e:
         log.warning("connected bot start %s failed: %s", bid, e)
-        result = "🟡 ربات ثبت شد، اما اجرا نشد."
+        try:
+            await stop_rep(bid)
+        except Exception:
+            pass
+        REPS.pop(bid, None)
+        rep_store.mark()
+        return await send(
+            uid,
+            "❌ اتصال یا اجرای ربات ناموفق بود.\n"
+            "هیچ الماسی کسر نشد؛ لطفاً توکن و تنظیمات ربات را بررسی کنید.",
+            main_kb(uid)
+        )
 
-    await send(uid,
-        f"🎉 <b>اتصال ربات انجام شد</b>\n🤖 @{h(me.get('username',''))}\n"
-        f"{result}\n💎 هیچ الماسی کسر نشد.",
-        main_kb(uid))
+    # بررسی دوباره موجودی پس از اجرای ربات
+    if int(USERS[str(uid)].get("d", 0)) < REP_PRICE:
+        try:
+            await stop_rep(bid)
+        except Exception:
+            pass
+        REPS.pop(bid, None)
+        rep_store.mark()
+        return await send(
+            uid,
+            "❌ موجودی الماس در زمان اتصال کافی نبود. "
+            "ربات ثبت نشد و هیچ الماسی کسر نشد.",
+            main_kb(uid)
+        )
+
+    USERS[str(uid)]["d"] -= REP_PRICE
+    users_store.mark()
+
+    REPS[bid]["running"] = True
+    rep_store.mark()
+
+    await send(
+        uid,
+        f"🎉 <b>اتصال نمایندگی موفق شد</b>\n"
+        f"🤖 @{h(me.get('username',''))}\n"
+        f"🟢 ربات با موفقیت اجرا شد.\n"
+        f"💎 الماس کسرشده: {REP_PRICE:,}\n"
+        f"💎 موجودی باقی‌مانده: {USERS[str(uid)]['d']:,}",
+        main_kb(uid)
+    )
+
 
 async def rep_panel(uid, bid):
     r = REPS.get(str(bid))
@@ -1592,6 +1770,12 @@ async def user_cb(cb, uid, parts):
             return await send(chat, "⛔ این قابلیت در ربات نمایندگی غیرفعال است.", main_kb(uid))
         sub = parts[2]
         if sub == "new": return await rep_begin(uid)
+        if sub == "confirm":
+            balance = int(u.get("d", 0))
+            if balance < REP_PRICE:
+                return await send(chat, f"❌ الماس کافی ندارید.\nهزینه: {REP_PRICE:,}\nموجودی: {balance:,}\nکمبود: {REP_PRICE - balance:,}", IK([B("💎 خرید الماس", "u:buy", "success")], [B("🔙 بازگشت", "u:rep:list", "danger")]))
+            STEP[uid] = {"n": "rep_token"}
+            return await send(chat, "🔐 توکن ربات را از BotFather ارسال کنید.\nتوکن پس از دریافت حذف و رمزنگاری می‌شود.\nلغو: /cancel", main_kb(uid))
         if sub == "list": return await act_rep(uid)
         if sub == "games": return await act_games(uid)
     if act == "games" and len(parts) > 2 and parts[2] == "rules":
@@ -1690,6 +1874,7 @@ def adm_home():
         [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary")],
         [B("⚙️ تنظیمات", "a:st", "primary"), B("👥 ادمین‌ها", "a:ad", "primary")],
         [B("🔐 امنیت", "a:sec", "primary")],
+        [B("🏆 چالش رفرال", "a:ch", "success")],
         [B("❌ بستن", "a:close", "danger")])
 
 async def admin_home(uid):
@@ -1830,6 +2015,30 @@ async def admin_cb(cb, uid, parts):
     if act in owner_only and not is_owner(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="⛔ فقط مالک", show_alert=True)
     arg = parts[2] if len(parts) > 2 else ""
+    if act == "ch":
+        t, kb = challenge_page()
+        return await edit(cb, t, kb)
+
+    if act == "chn":
+        if CHALLENGES.get("active"):
+            return await bot.call(
+                "answerCallbackQuery", callback_query_id=cb["id"],
+                text="ابتدا چالش فعال را متوقف کنید.", show_alert=True
+            )
+        CH_DRAFT[uid] = {}
+        STEP[uid] = {"n": "ch_target"}
+        return await send(uid, "🎯 تعداد رفرال موردنیاز را بفرستید.")
+
+    if act == "chstop":
+        cid = CHALLENGES.get("active")
+        if cid:
+            c = CHALLENGES.get("items", {}).get(str(cid))
+            if c:
+                c["active"] = False
+            CHALLENGES["active"] = None
+            challenge_save()
+        t, kb = challenge_page()
+        return await edit(cb, "⛔ چالش متوقف شد.\n\n" + t, kb)
     if act == "reps":
         return await edit(cb, *reps_admin_page(int(arg or 0)))
     if act == "repd" and arg in REPS:
@@ -1986,6 +2195,35 @@ async def admin_cb(cb, uid, parts):
 
 async def admin_step(uid, m, text, st):
     n = st["n"]
+    if n == "ch_target":
+        try:
+            value = int(text)
+            if not 1 <= value <= 1000000:
+                raise ValueError
+        except Exception:
+            return await send(uid, "❌ تعداد رفرال باید عدد معتبر و بیشتر از صفر باشد.")
+        CH_DRAFT[uid] = {"target": value}
+        STEP[uid] = {"n": "ch_reward"}
+        return await send(uid, "💎 مقدار جایزه الماس را بفرستید.")
+
+    if n == "ch_reward":
+        try:
+            value = int(text)
+            if not 1 <= value <= 1000000000:
+                raise ValueError
+        except Exception:
+            return await send(uid, "❌ مقدار الماس نامعتبر است.")
+        CH_DRAFT.setdefault(uid, {})["reward"] = value
+        STEP[uid] = {"n": "ch_message"}
+        return await send(uid, "📨 پیام اصلی چالش را بفرستید؛ متن یا عکس یا رسانه.")
+
+    if n == "ch_message":
+        draft = CH_DRAFT.pop(uid, {})
+        STEP.pop(uid, None)
+        if not draft.get("target") or not draft.get("reward"):
+            return await send(uid, "❌ اطلاعات ناقص است؛ دوباره چالش بسازید.")
+        result = await challenge_publish(uid, m, draft["target"], draft["reward"])
+        return await send(uid, result, IK([B("🏆 مدیریت چالش", "a:ch", "success")]))
     if n == "rep_admin_edit":
         bid, key = st.get("bid"), st.get("k")
         if bid not in REPS:
@@ -2180,8 +2418,51 @@ async def ph_menu(uid):
     return store["menu"]
 
 async def panel_fid(uid):
-    """پنل سلف بدون عکس؛ فقط متن و دکمه‌ها."""
-    return None
+    """دریافت و آماده‌سازی عکس پروفایل ربات اصلی برای پنل Saved Messages."""
+    global PANEL_PHOTO_ID
+    if PANEL_PHOTO_ID:
+        return PANEL_PHOTO_ID
+
+    try:
+        if not BOT.get("username"):
+            return None
+
+        chat = await bot.call("getChat", chat_id="@" + BOT["username"])
+        photo = chat.get("photo") or {}
+        file_id = photo.get("big_file_id") or photo.get("small_file_id")
+        if not file_id:
+            log.warning("ربات عکس پروفایل ندارد")
+            return None
+
+        info = await bot.call("getFile", file_id=file_id)
+        file_path = info.get("file_path")
+        if not file_path:
+            return None
+
+        if bot.sess is None:
+            bot.sess = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90))
+
+        file_url = bot.base.replace(
+            "api.telegram.org/bot", "api.telegram.org/file/bot"
+        ) + file_path
+
+        async with bot.sess.get(file_url) as response:
+            if response.status != 200:
+                raise RuntimeError("دریافت عکس پروفایل ناموفق بود")
+            data = await response.read()
+
+        target = IMG / "niro_bot_panel_avatar.jpg"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+        # آپلود توسط خود ربات برای ساخت file_id قابل استفاده در Inline
+        PANEL_PHOTO_ID = await upload_photo(target)
+        log.info("عکس پروفایل ربات برای پنل آماده شد")
+        return PANEL_PHOTO_ID
+
+    except Exception as e:
+        log.warning("panel profile photo: %s", e)
+        return None
 
 # ============================ Group: bets & transfers ===========
 HEADER = "◈ ━━━ NIRO SELF ━━━ ◈"
@@ -2759,6 +3040,14 @@ async def on_msg(m):
         p = text.split()
         if len(p) > 1 and p[1].startswith("ref_") and p[1][4:].isdigit():
             ref = int(p[1][4:])
+    challenge_ref = None
+    if text.startswith("/start"):
+        start_parts = text.split(maxsplit=1)
+        start_payload = start_parts[1].strip() if len(start_parts) > 1 else ""
+        if start_payload.startswith("chr_"):
+            bits = start_payload.split("_")
+            if len(bits) == 3 and bits[1].isalnum() and bits[2].isdigit():
+                challenge_ref = (bits[1], int(bits[2]))
     u, new = ensure_user(frm)
     if new and ref and ref != uid and str(ref) in USERS:
         u["ref"] = ref
@@ -2766,6 +3055,8 @@ async def on_msg(m):
         USERS[str(ref)]["refs"] += 1
         users_store.mark()
         await safe_send(ref, f"🎁 یک نفر با لینک شما وارد شد؛ <b>{CFG['ref_reward']}</b> الماس گرفتید.")
+    if new and challenge_ref:
+        challenge_record_referral(uid, challenge_ref[0], challenge_ref[1])
     if u["ban"] and not is_admin(uid):
         return
     if not CFG["bot_on"] and not is_admin(uid):
@@ -2776,6 +3067,21 @@ async def on_msg(m):
         return await send_join(uid, missing)
     if text.startswith("/start"):
         payload = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        if payload.startswith("chj_"):
+            cid = payload[4:]
+            joined = challenge_join(uid, cid)
+            if not joined:
+                return await safe_send(uid, "⛔ این چالش فعال نیست یا پایان یافته است.")
+            personal_link, challenge = joined
+            return await safe_send(
+                uid,
+                "🏆 <b>با موفقیت وارد چالش شدی!</b>\n\n"
+                f"هدف: <b>{challenge['target']}</b> رفرال\n"
+                f"جایزه: <b>{challenge['reward']}</b> الماس\n\n"
+                "لینک اختصاصی دعوت شما:\n"
+                f"<code>{personal_link}</code>\n\n"
+                "کاربران جدیدی که از لینک اختصاصی شما وارد شوند، برایتان حساب می‌شوند."
+            )
         if payload.startswith("mini_"):
             target = payload[5:]
             mini_actions = {"buy": act_buy, "games": act_games, "group": act_group,
@@ -2907,14 +3213,47 @@ async def on_inline(q):
     uid = q["from"]["id"]
     if q.get("query", "").strip() != "panel":
         return await bot.call("answerInlineQuery", inline_query_id=q["id"], results=[], cache_time=0)
+
     if uid in RUN:
         t, kb = render(uid, "home")
-        res = {"type": "article", "id": "panel", "title": "پنل سلف", "description": "باز کردن پنل",
-               "input_message_content": {"message_text": t, "parse_mode": "HTML"}, "reply_markup": kb}
+        photo_id = await panel_fid(uid)
+
+        if photo_id:
+            res = {
+                "type": "photo",
+                "id": "panel",
+                "photo_file_id": photo_id,
+                "caption": t,
+                "parse_mode": "HTML",
+                "reply_markup": kb
+            }
+        else:
+            # اگر عکس پروفایل در دسترس نبود، پنل متنی قبلی حفظ شود
+            res = {
+                "type": "article",
+                "id": "panel",
+                "title": "پنل سلف",
+                "description": "باز کردن پنل",
+                "input_message_content": {"message_text": t, "parse_mode": "HTML"},
+                "reply_markup": kb
+            }
     else:
-        res = {"type": "article", "id": "off", "title": "سلف فعال نیست",
-               "input_message_content": {"message_text": "❌ سلف شما فعال نیست. از ربات سازنده فعالسازی کنید."}}
-    await bot.call("answerInlineQuery", inline_query_id=q["id"], results=[res], cache_time=0, is_personal=True)
+        res = {
+            "type": "article",
+            "id": "off",
+            "title": "سلف فعال نیست",
+            "input_message_content": {
+                "message_text": "❌ سلف شما فعال نیست. از ربات سازنده فعالسازی کنید."
+            }
+        }
+
+    await bot.call(
+        "answerInlineQuery",
+        inline_query_id=q["id"],
+        results=[res],
+        cache_time=0,
+        is_personal=True
+    )
 
 async def rep_child_update(api, bid, owner, update):
     msg = update.get("message")
@@ -3087,6 +3426,18 @@ def verify_webapp_init_data(init_data: str):
         return None
 
 
+def mini_self_is_active(uid):
+    try:
+        meta = SELFS.get(str(uid)) or {}
+        return bool(
+            uid in RUN
+            and int(meta.get("expire", 0)) > now()
+            and vault.exists(uid)
+        )
+    except Exception:
+        return False
+
+
 @web.middleware
 async def mini_auth_middleware(request, handler):
     if request.path in ("/health", "/app", "/") or request.path.startswith("/assets/"):
@@ -3104,6 +3455,10 @@ async def mini_auth_middleware(request, handler):
     if missing:
         return web.json_response({"ok": False, "message": "ابتدا در کانال‌های اجباری ربات عضو شوید: " + ", ".join("@" + x for x in missing)}, status=403)
     request["tg_user"] = tg_user
+    if request.path.startswith("/api/agency/") and not is_admin(uid):
+        return web.json_response({"ok": False, "error": "forbidden", "message": "بخش نمایندگی فقط برای مدیران فعال است."}, status=403)
+    if request.path.startswith("/api/") and request.path != "/api/me" and not mini_self_is_active(uid):
+        return web.json_response({"ok": False, "error": "self_inactive", "message": "برای استفاده از امکانات، ابتدا سلف خود را فعال کنید."}, status=403)
     return await handler(request)
 
 
@@ -3130,7 +3485,7 @@ async def mini_me(request):
         "photo_url": tg.get("photo_url", ""), "balance": int(u.get("d", 0)),
         "referrals": int(u.get("refs", 0)), "daily_reward": int(CFG.get("daily", 1)),
         "daily_ready": now() - int(u.get("daily", 0)) >= 86400,
-        "self_status": self_status(uid), "is_admin": is_admin(uid), "is_owner": is_owner(uid),
+        "self_status": self_status(uid), "self_active": mini_self_is_active(uid), "is_admin": is_admin(uid), "is_owner": is_owner(uid),
         "joined_at": datetime.fromtimestamp(created, TZ).strftime("%Y/%m/%d"),
         "bot_username": BOT.get("username", ""),
         "support": SUPPORT, "game_group": GAME_GROUP_LINK,
@@ -3209,54 +3564,11 @@ async def mini_agency_mine(request):
     })
 
 async def mini_agency_register(request):
-    uid = int(request["tg_user"]["id"])
-    if REP_CHILD_MODE:
-        return web.json_response({"ok": False, "message": "ثبت نمایندگی از این بخش غیرفعال است."}, status=403)
-
-    try:
-        data = await request.json()
-        token = str(data.get("token", "")).strip()
-    except Exception:
-        return web.json_response({"ok": False, "message": "اطلاعات ارسالی نامعتبر است."}, status=400)
-
-    if not re.fullmatch(r"\d{5,}:[A-Za-z0-9_-]{20,}", token):
-        return web.json_response({"ok": False, "message": "فرمت توکن صحیح نیست."}, status=400)
-
-    test = BotAPI(token)
-    try:
-        me = await test.call("getMe")
-    except Exception:
-        return web.json_response({"ok": False, "message": "توکن معتبر نیست یا تلگرام پاسخ نداد."}, status=400)
-    finally:
-        if test.sess and not test.sess.closed:
-            await test.sess.close()
-
-    bid = str(me["id"])
-    if int(me["id"]) == int(BOT.get("id", 0)):
-        return web.json_response({"ok": False, "message": "توکن ربات اصلی NIRO قابل ثبت نیست."}, status=400)
-
-    async with AGENCY_LOCK:
-        if bid in REPS:
-            return web.json_response({"ok": False, "message": "این ربات قبلاً ثبت شده است."}, status=409)
-
-        REPS[bid] = {
-            "id": bid,
-            "owner": uid,
-            "username": me.get("username", ""),
-            "display_username": me.get("username", ""),
-            "name": me.get("first_name", ""),
-            "enc": rep_token_encrypt(uid, bid, token),
-            "enabled": False,
-            "running": False,
-            "status": "pending",
-            "created": now()
-        }
-        rep_store.mark()
-
     return web.json_response({
-        "ok": True,
-        "message": "ربات ثبت شد و برای تأیید مالک ارسال شد. هنوز اجرا نشده و الماسی کسر نشده است."
-    })
+        "ok": False,
+        "message": "ثبت نمایندگی فقط از داخل ربات تلگرام امکان‌پذیر است."
+    }, status=403)
+
 
 async def mini_agency_admin_list(request):
     uid = int(request["tg_user"]["id"])
