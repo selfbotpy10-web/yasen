@@ -1,4 +1,42 @@
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#090914"><title>NIRO • Control</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#090914"><title>NIRO • Control</title><script src="https://telegram.org/js/telegram-web-app.js">
+let arcadeBusy = false;
+async function playArcadeWheel(){
+  if(arcadeBusy)return;
+  const btn=document.getElementById('arcade-spin-btn');
+  const input=document.getElementById('arcade-stake');
+  const result=document.getElementById('arcade-result');
+  const wheel=document.getElementById('arcade-wheel');
+  const stake=Number(input.value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){
+    result.textContent='مقدار شرط باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ الماس باشد.';
+    return;
+  }
+  if(!ME||stake>Number(ME.balance||0)){
+    result.textContent='موجودی الماس شما کافی نیست.';
+    return;
+  }
+  arcadeBusy=true;btn.disabled=true;
+  result.textContent='🎡 چرخ در حال چرخیدن است…';
+  wheel.style.transform='rotate('+(1800+Math.floor(Math.random()*1440))+'deg)';
+  try{
+    const request_id='wheel-'+Date.now()+'-'+Math.random().toString(36).slice(2,12);const d=await api('/api/arcade/wheel','POST',{stake,request_id});
+    ME.balance=d.balance;
+    const bal=document.getElementById('arcade-balance');
+    if(bal)bal.textContent=Number(d.balance).toLocaleString('fa-IR');
+    if(typeof fillWallet==='function')fillWallet();
+    result.textContent=d.symbol+' '+d.result+' | جایزه: '+Number(d.payout).toLocaleString('fa-IR')+' الماس';
+  }catch(e){
+    result.textContent=e.message||'خطا در اجرای بازی';
+  }finally{
+    setTimeout(()=>{arcadeBusy=false;btn.disabled=false;},500);
+  }
+}
+function updateArcadeBalance(){
+ const el=document.getElementById('arcade-balance');
+ if(el&&ME)el.textContent=Number(ME.balance||0).toLocaleString('fa-IR');
+}
+
+</script><style>@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap');
 
 :root{
 --bg:#090806;
@@ -442,6 +480,21 @@ button:focus-visible {
   .logo,.action { animation:none!important; }
 }
 
+
+/* NIRO ARCADE WHEEL */
+.arcade-box{margin-top:14px;padding:17px;border:1px solid #80602d;border-radius:20px;background:radial-gradient(circle at 50% 0%,#51351d88,transparent 65%),linear-gradient(145deg,#21170d,#100d0a);box-shadow:0 12px 35px #0008;text-align:center}
+.arcade-title{font-size:17px;font-weight:900;color:#ffe0a0}
+.arcade-sub{font-size:11px;color:#c5aa7d;margin:5px 0 14px}
+.arcade-wheel-wrap{width:190px;height:190px;margin:12px auto 18px;position:relative}
+.arcade-wheel{width:100%;height:100%;border-radius:50%;border:6px solid #f3c66b;background:conic-gradient(#7d271f 0 45deg,#f0b84d 45deg 90deg,#30204c 90deg 135deg,#d58a29 135deg 180deg,#7d271f 180deg 225deg,#f0b84d 225deg 270deg,#30204c 270deg 315deg,#d58a29 315deg 360deg);box-shadow:0 0 25px #e4a43c55,inset 0 0 15px #0008;display:grid;place-items:center;transition:transform 3.5s cubic-bezier(.12,.72,.12,1)}
+.arcade-wheel:after{content:"NIRO";width:65px;height:65px;border-radius:50%;background:#17100a;border:3px solid #ffe0a0;color:#ffe0a0;display:grid;place-items:center;font-weight:900}
+.arcade-pointer{position:absolute;z-index:2;top:-10px;left:calc(50% - 12px);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:25px solid #fff0b5;filter:drop-shadow(0 3px 3px #000)}
+.arcade-input{width:100%;padding:13px;border-radius:12px;border:1px solid #75552b;background:#0e0b08;color:#fff;text-align:center;font-size:16px;outline:none}
+.arcade-spin{width:100%;margin-top:10px;padding:14px;border:0;border-radius:13px;background:linear-gradient(100deg,#a96720,#f5d17e,#b87928);color:#211306;font-weight:900;font-size:15px}
+.arcade-spin:disabled{opacity:.5}
+.arcade-result{min-height:48px;margin-top:12px;padding:10px;border-radius:12px;background:#090806;color:#ffe0a0;font-weight:800}
+.arcade-rates{display:flex;justify-content:space-around;gap:5px;flex-wrap:wrap;font-size:10px;color:#d8bd91;margin-top:12px}
+
 </style></head><body><div class="wrap"><header class="top"><div class="brand"><div class="logo">♛</div><div><b>NIRO <span style="color:#c4b5fd">SELF</span></b><small>PREMIUM CONTROL CENTER</small></div></div><div class="live">● آنلاین</div></header>
 <section id="activation" class="page active">
 <div class="hero">
@@ -461,7 +514,24 @@ button:focus-visible {
 <div class="section-head"><b>دسترسی سریع</b><span>همه‌چیز در یک‌جا</span></div><div class="grid"><button class="tile" onclick="go('wallet')"><div class="ico">💎</div><b>کیف پول</b><small>موجودی و شارژ حساب</small></button><button class="tile" onclick="go('games')"><div class="ico">🎮</div><b>مرکز بازی</b><small>ورود به رقابت‌ها</small></button><button class="tile" onclick="go('invite')"><div class="ico">🎁</div><b>دعوت دوستان</b><small>لینک اختصاصی و پاداش</small></button><button class="tile" onclick="go('profile')"><div class="ico">👤</div><b>پروفایل من</b><small>مشخصات حساب</small></button></div>
 <div class="panel"><div class="row"><div><div class="subhead">جایزه روزانه</div><div style="font-size:12px" id="daily-desc">هر ۲۴ ساعت جایزه خود را دریافت کن.</div></div><button id="claim" class="action" onclick="claimDaily()">دریافت جایزه</button></div></div></section>
 <section id="wallet" class="page"><div class="section-head"><b>کیف پول من</b><span>NIRO WALLET</span></div><div class="hero"><div class="balance-label">موجودی قابل استفاده</div><div class="balance"><span id="wallet-balance">—</span> <span class="diamond">◆</span></div><div class="muted">موجودی از حساب اصلی ربات خوانده می‌شود.</div></div><div class="panel"><div class="listitem"><span>💎 موجودی الماس</span><b id="wallet-value">—</b></div><div class="listitem"><span>🎁 جایزه روزانه</span><b id="wallet-daily">—</b></div><div class="listitem"><span>👥 پاداش هر دعوت</span><b id="wallet-ref">—</b></div></div><div class="panel"><div class="subhead">شارژ حساب</div><p class="muted">برای خرید الماس، درخواست را از داخل ربات اصلی ثبت کن تا رسید و تأیید مدیر در همان سیستم انجام شود.</p><button class="action" onclick="openBot('buy')">رفتن به خرید الماس در ربات</button></div></section>
-<section id="games" class="page"><div class="section-head"><b>مرکز بازی NIRO</b><span>GAME CENTER</span></div><div class="hero"><div class="eyebrow">آماده رقابت هستی؟</div><div class="hello">وارد میدان شو ⚔️</div><div class="muted">بازی‌ها و شرط‌های گروهی در گروه رسمی ربات اجرا می‌شوند.</div><div style="margin-top:16px"><button class="action" onclick="joinGames()">ورود به گروه بازی</button></div></div><div class="panel"><div class="row"><b style="font-size:13px">بازی‌های فعال</b><button class="action secondary" onclick="loadGames()">بروزرسانی</button></div><div id="games-list" class="empty">برای دیدن بازی‌ها، بروزرسانی را بزن.</div></div><div class="grid" style="margin-top:10px"><button class="tile" onclick="openBot('games')"><div class="ico">🎲</div><b>شروع بازی</b><small>باز کردن ربات</small></button><button class="tile" onclick="openBot('balance')"><div class="ico">💰</div><b>موجودی گروه</b><small>نمایش کارت موجودی</small></button></div></section>
+<section id="games" class="page"><div class="section-head"><b>مرکز بازی NIRO</b><span>GAME CENTER</span></div><div class="hero"><div class="eyebrow">آماده رقابت هستی؟</div><div class="hello">وارد میدان شو ⚔️</div><div class="muted">بازی‌ها و شرط‌های گروهی در گروه رسمی ربات اجرا می‌شوند.</div><div style="margin-top:16px"><button class="action" onclick="joinGames()">ورود به گروه بازی</button></div></div><div class="panel"><div class="row"><b style="font-size:13px">بازی‌های فعال</b><button class="action secondary" onclick="loadGames()">بروزرسانی</button></div><div id="games-list" class="empty">برای دیدن بازی‌ها، بروزرسانی را بزن.</div></div>
+<div class="arcade-box">
+  <div class="arcade-title">🎡 چرخ شانس NIRO</div>
+  <div class="arcade-sub">با الماس بازی کن و شانس جایزه‌ات را امتحان کن</div>
+  <div class="arcade-wheel-wrap">
+    <div class="arcade-pointer"></div>
+    <div class="arcade-wheel" id="arcade-wheel"></div>
+  </div>
+  <div class="muted" style="margin-bottom:8px">موجودی فعلی: <b id="arcade-balance">—</b> 💎</div>
+  <input class="arcade-input" id="arcade-stake" type="number" min="1" max="1000000" step="1" value="10" placeholder="مقدار شرط به الماس">
+  <button class="arcade-spin" id="arcade-spin-btn" onclick="playArcadeWheel()">🎯 چرخاندن چرخ</button>
+  <div class="arcade-result" id="arcade-result">برای شروع، مقدار شرط را وارد کن.</div>
+  <div class="arcade-rates">
+    <span>💥 باخت</span><span>💎 بازگشت</span><span>✨ ×۲</span><span>🔥 ×۳</span><span>👑 ×۵</span>
+  </div>
+  <div class="muted" style="font-size:10px;margin-top:10px">فقط الماس مجازی NIRO • بدون برداشت نقدی</div>
+</div>
+<div class="grid" style="margin-top:10px"><button class="tile" onclick="openBot('games')"><div class="ico">🎲</div><b>شروع بازی</b><small>باز کردن ربات</small></button><button class="tile" onclick="openBot('balance')"><div class="ico">💰</div><b>موجودی گروه</b><small>نمایش کارت موجودی</small></button></div></section>
 <section id="invite" class="page"><div class="section-head"><b>دعوت دوستان</b><span>INVITE & EARN</span></div><div class="hero"><div class="eyebrow">دعوت کن و الماس بگیر</div><div class="hello">با دوستانت NIRO را بساز</div><div class="balance-label">تعداد دعوت‌های موفق</div><div class="balance" id="invite-count">—</div><div class="hero-foot"><span>پاداش هر دعوت</span><b id="invite-reward">—</b></div></div><div class="panel"><div class="subhead">لینک اختصاصی شما</div><div id="ref-link" class="linkbox">در حال دریافت…</div><div class="row"><button class="action" onclick="copyInvite()">کپی لینک</button><button class="action secondary" onclick="shareInvite()">اشتراک‌گذاری</button></div></div></section>
 <section id="profile" class="page"><div class="section-head"><b>پروفایل کاربری</b><span>MY PROFILE</span></div><div class="panel"><div class="profile"><img id="avatar" class="avatar" alt="avatar" src=""/><div><b id="profile-name">—</b><div class="muted" id="profile-user">—</div><span class="tag">NIRO MEMBER</span></div></div><div style="margin-top:16px"><div class="listitem"><span>شناسه تلگرام</span><b id="profile-id">—</b></div><div class="listitem"><span>تاریخ عضویت</span><b id="profile-joined">—</b></div><div class="listitem"><span>وضعیت سلف</span><b id="profile-self">—</b></div><div class="listitem"><span>سطح دسترسی</span><b id="profile-role">کاربر</b></div></div></div><div class="panel"><div class="subhead">پشتیبانی و راهنما</div><p class="muted">برای پیگیری مشکل یا دریافت راهنمایی با پشتیبانی NIRO ارتباط بگیر.</p><button class="action" onclick="support()">ارتباط با پشتیبانی</button></div></section>
 
@@ -497,17 +567,17 @@ button:focus-visible {
 </div><nav class="nav" id="main-nav" style="display:none"><div class="navin"><button class="active" data-page="home" onclick="go('home')"><span>⌂</span>خانه</button><button data-page="wallet" onclick="go('wallet')"><span>◇</span>کیف پول</button><button data-page="games" onclick="go('games')"><span>⚔</span>بازی‌ها</button><button data-page="profile" onclick="go('profile')"><span>♙</span>پروفایل</button><button data-page="agency" onclick="go('agency')"><span>♛</span>نمایندگی</button></div></nav><div id="toast" class="toast"></div>
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||'';let ME=null,REF=null,GROUP='';
-async function api(path,method='GET'){const r=await fetch(path,{method,headers:{'X-Telegram-Init-Data':initData,'Content-Type':'application/json'}});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||'ارتباط با سرور برقرار نشد');return d}
+async function api(path,method='GET',body=null){const options={method,headers:{'X-Telegram-Init-Data':initData,'Content-Type':'application/json'}};if(body!==null)options.body=JSON.stringify(body);const r=await fetch(path,options);let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.message||'ارتباط با سرور برقرار نشد');return d}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
 function go(p){
 if(!ME?.self_active)return toast('ابتدا سلف خود را فعال کنید');
 if(p==='agency'&&!ME?.is_admin)return toast('این بخش فقط برای مدیران است');
 document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));
 document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));
-if(p==='games')loadGames();if(p==='invite')loadReferral();if(p==='wallet')fillWallet();if(p==='agency')loadAgency()
+if(p==='games'){loadGames();updateArcadeBalance();}if(p==='invite')loadReferral();if(p==='wallet')fillWallet();if(p==='agency')loadAgency()
 }
 function fillWallet(){if(!ME)return;document.getElementById('wallet-balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('wallet-value').textContent=Number(ME.balance).toLocaleString('en-US')+' 💎';document.getElementById('wallet-daily').textContent=ME.daily_reward+' 💎';document.getElementById('wallet-ref').textContent=REF?.reward??'—'}
-async function load(){try{const d=await api('/api/me');ME=d.user;GROUP=ME.game_group||'';document.getElementById('hello').textContent='سلام، '+ME.name+' 👋';document.getElementById('balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('user-id').textContent='شناسه: '+ME.id;document.getElementById('self-status').textContent=ME.self_status;document.getElementById('refs').textContent=ME.referrals;document.getElementById('daily').textContent=ME.daily_reward+' 💎';document.getElementById('joined').textContent=ME.joined_at;document.getElementById('claim').disabled=!ME.daily_ready;document.getElementById('claim').textContent=ME.daily_ready?'دریافت جایزه':'دریافت شده';document.getElementById('daily-desc').textContent=ME.daily_ready?'جایزه امروزت آماده دریافت است.':'جایزه امروز را دریافت کرده‌ای.';document.getElementById('profile-name').textContent=ME.name;document.getElementById('profile-user').textContent=ME.username?'@'+ME.username:'بدون نام کاربری';document.getElementById('profile-id').textContent=ME.id;document.getElementById('profile-joined').textContent=ME.joined_at;document.getElementById('profile-self').textContent=ME.self_status;document.getElementById('profile-role').textContent=ME.is_admin?'مدیر':'کاربر';if(ME.photo_url)document.getElementById('avatar').src=ME.photo_url;else document.getElementById('avatar').src='';fillWallet();}catch(e){toast(e.message);if(!initData)toast('این صفحه را از دکمه Mini App داخل ربات باز کن.')}}
+async function load(){try{const d=await api('/api/me');ME=d.user;updateArcadeBalance();GROUP=ME.game_group||'';document.getElementById('hello').textContent='سلام، '+ME.name+' 👋';document.getElementById('balance').textContent=Number(ME.balance).toLocaleString('en-US');document.getElementById('user-id').textContent='شناسه: '+ME.id;document.getElementById('self-status').textContent=ME.self_status;document.getElementById('refs').textContent=ME.referrals;document.getElementById('daily').textContent=ME.daily_reward+' 💎';document.getElementById('joined').textContent=ME.joined_at;document.getElementById('claim').disabled=!ME.daily_ready;document.getElementById('claim').textContent=ME.daily_ready?'دریافت جایزه':'دریافت شده';document.getElementById('daily-desc').textContent=ME.daily_ready?'جایزه امروزت آماده دریافت است.':'جایزه امروز را دریافت کرده‌ای.';document.getElementById('profile-name').textContent=ME.name;document.getElementById('profile-user').textContent=ME.username?'@'+ME.username:'بدون نام کاربری';document.getElementById('profile-id').textContent=ME.id;document.getElementById('profile-joined').textContent=ME.joined_at;document.getElementById('profile-self').textContent=ME.self_status;document.getElementById('profile-role').textContent=ME.is_admin?'مدیر':'کاربر';if(ME.photo_url)document.getElementById('avatar').src=ME.photo_url;else document.getElementById('avatar').src='';fillWallet();}catch(e){toast(e.message);if(!initData)toast('این صفحه را از دکمه Mini App داخل ربات باز کن.')}}
 async function load(){
 try{
 const d=await api('/api/me');ME=d.user;GROUP=ME.game_group||'';

@@ -2474,6 +2474,11 @@ HEADER = "◈ ━━━ NIRO SELF ━━━ ◈"
 BETS, ECON_LOCK = {}, asyncio.Lock()
 MINI_STORE = JStore("mini_games.json", {})
 MINI_GAMES = MINI_STORE.data
+
+# Independent storage for NIRO Mini App arcade games.
+ARCADE_STORE = JStore("mini_arcade.json", {"rounds": {}, "stats": {}})
+ARCADE_DATA = ARCADE_STORE.data
+ARCADE_LOCK = asyncio.Lock()
 BET_TTL = 600
 FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩"
 DIGIT_MAP = str.maketrans(FA_DIGITS, "0123456789" * 2)
@@ -3531,6 +3536,100 @@ async def mini_games(request):
     return web.json_response({"ok": True, "games": items, "group_link": GAME_GROUP_LINK})
 
 
+
+async def mini_arcade_wheel(request):
+    tg = request["tg_user"]
+    uid = int(tg["id"])
+    ensure_user(tg)
+
+    try:
+        data = await request.json()
+        stake = int(data.get("stake", 0))
+        request_id = str(data.get("request_id", ""))
+        if stake < 1 or stake > 1000000:
+            raise ValueError()
+        if not (8 <= len(request_id) <= 80) or not request_id.replace("-", "").replace("_", "").isalnum():
+            raise ValueError()
+    except Exception:
+        return web.json_response(
+            {"ok": False, "message": "مقدار شرط باید بین ۱ تا ۱٬۰۰۰٬۰۰۰ الماس باشد."},
+            status=400
+        )
+
+    async with ECON_LOCK:
+        history = ARCADE_DATA.setdefault("rounds", {})
+        user_history = history.setdefault(str(uid), [])
+
+        # Prevent duplicate processing of the same spin request.
+        previous = next((x for x in reversed(user_history) if x.get("request_id") == request_id), None)
+        if previous:
+            return web.json_response({
+                "ok": True,
+                "symbol": previous.get("symbol", "🎡"),
+                "result": previous["result"],
+                "stake": previous["stake"],
+                "multiplier": previous["multiplier"],
+                "payout": previous["payout"],
+                "balance": dia(uid),
+                "duplicate": True
+            })
+
+        balance = dia(uid)
+        if stake > balance:
+            return web.json_response(
+                {"ok": False, "message": "موجودی الماس شما کافی نیست."},
+                status=400
+            )
+
+        # Server-side result. Multipliers include the returned stake.
+        roll = secrets.randbelow(100)
+        if roll < 45:
+            multiplier, symbol, label = 0, "💥", "باخت"
+        elif roll < 75:
+            multiplier, symbol, label = 1, "💎", "بازگشت شرط"
+        elif roll < 93:
+            multiplier, symbol, label = 2, "✨", "دو برابر"
+        elif roll < 99:
+            multiplier, symbol, label = 3, "🔥", "سه برابر"
+        else:
+            multiplier, symbol, label = 5, "👑", "جایزه ویژه"
+
+        payout = stake * multiplier
+        add_dia(uid, payout - stake)
+
+        record = {
+            "time": now(),
+            "request_id": request_id,
+            "stake": stake,
+            "symbol": symbol,
+            "multiplier": multiplier,
+            "payout": payout,
+            "result": label
+        }
+        user_history.append(record)
+        del user_history[:-30]
+
+        ARCADE_STORE.mark()
+        users_store.mark()
+
+        new_balance = dia(uid)
+
+    return web.json_response({
+        "ok": True,
+        "symbol": symbol,
+        "result": label,
+        "stake": stake,
+        "multiplier": multiplier,
+        "payout": payout,
+        "balance": new_balance
+    })
+
+
+async def mini_arcade_history(request):
+    uid = str(int(request["tg_user"]["id"]))
+    items = ARCADE_DATA.get("rounds", {}).get(uid, [])
+    return web.json_response({"ok": True, "history": items[-10:]})
+
 async def mini_support(request):
     return web.json_response({"ok": True, "username": SUPPORT, "url": f"https://t.me/{SUPPORT}" if SUPPORT else ""})
 
@@ -3682,6 +3781,8 @@ async def start_mini_server():
     app.router.add_post("/api/daily/claim", mini_daily)
     app.router.add_get("/api/referral", mini_referral)
     app.router.add_get("/api/games", mini_games)
+    app.router.add_post("/api/arcade/wheel", mini_arcade_wheel)
+    app.router.add_get("/api/arcade/history", mini_arcade_history)
     app.router.add_get("/api/support", mini_support)
 
     app.router.add_get("/api/agency/mine", mini_agency_mine)
