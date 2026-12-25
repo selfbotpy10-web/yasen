@@ -125,7 +125,9 @@ CFG_DEFAULT = {
     "buy_text": "💎 برای خرید الماس مبلغ را واریز کنید و رسید را با دکمه زیر ارسال کنید.",
     "help_text": "📖 بعد از فعالسازی، در Saved Messages کلمهٔ <b>پنل</b> را بفرستید تا پنل دکمه‌ای باز شود.",
     "menu_photo": "", "panel_photo": "",
-    "panel": copy.deepcopy(PANEL_DEFAULT), "panel_order": list(PANEL_DEFAULT),
+    "panel_title": "✨ پنل سلف",
+    "panel_description": "به پنل مدیریت سلف NIRO خوش آمدید 🌟",
+    "panel": copy.deepcopy(PANEL_DEFAULT), "panel_order": list(PANEL_DEFAULT), "custom_buttons": [],
     "links": [], "admins": [], "owners": [], "bad_words": [], "enemy_texts": [],
 }
 cfg_store = JStore("config.json", {})
@@ -1195,7 +1197,11 @@ def render(uid, route, note=""):
             [B("❌ بستن پنل", "p:close", "danger")]]
     nt = f"\n\n<i>{h(note[:380])}</i>" if note else ""
     if route == "home":
-        t = (f"✨ <b>پنل سلف</b>\n👤 {h(meta.get('name', ''))}\n"
+        title = str(CFG.get("panel_title", "✨ پنل سلف"))[:80]
+        desc = str(CFG.get("panel_description", ""))[:250]
+        t = (f"<b>{h(title)}</b>\n"
+             f"{h(desc) + chr(10) if desc else ''}"
+             f"👤 {h(meta.get('name', ''))}\n"
              f"⏳ اشتراک: {fmt_remaining(meta['expire'])}")
         rows = [[B("👤 حساب کاربری", "p:acc", "primary"), B("⚙️ تنظیمات سلف", "p:set", "primary")],
                 [B("🌐 مدیریت آنلاین سلف", "p:onl", "success")]]
@@ -1528,10 +1534,48 @@ def main_kb(uid):
     if not REP_CHILD_MODE:
         rows.append([B(M_REP, "m:rep", "success")])
 
+    for x in custom_children(""):
+        title = x.get("title", "دکمه")[:60]
+        if x.get("type") == "url":
+            rows.append([B(title, url=x.get("value", ""))])
+        else:
+            rows.append([B(title, f"m:custom:{x['id']}", "primary")])
     if is_admin(uid):
         rows.append([B(M_ADM, "m:admin", "danger")])
 
     return IK(*rows)
+
+
+def custom_children(parent=""):
+    return [x for x in CFG.get("custom_buttons", [])
+            if str(x.get("parent", "")) == str(parent or "") and x.get("on", True)]
+
+def custom_find(cid):
+    return next((x for x in CFG.get("custom_buttons", [])
+                 if str(x.get("id")) == str(cid)), None)
+
+async def custom_open(uid, cid):
+    if cid == "back":
+        return await send(uid, "🌟 <b>منوی اصلی NIRO</b>", main_kb(uid))
+    item = custom_find(cid)
+    if not item or not item.get("on", True):
+        return await send(uid, "این بخش در دسترس نیست.", main_kb(uid))
+    if item.get("type") == "text":
+        return await send(uid, item.get("value", "")[:4000],
+                          IK([B("🔙 منوی اصلی", "m:custom:back", "danger")]))
+    if item.get("type") == "url":
+        return await send(uid, f"🔗 <b>{h(item.get('title', 'لینک'))}</b>",
+                          IK([B("🌐 باز کردن لینک", url=item.get("value", ""))],
+                             [B("🔙 منوی اصلی", "m:custom:back", "danger")]))
+    rows = []
+    for child in custom_children(item["id"]):
+        title = child.get("title", "دکمه")[:60]
+        if child.get("type") == "url":
+            rows.append([B(title, url=child.get("value", ""))])
+        else:
+            rows.append([B(title, f"m:custom:{child['id']}", "primary")])
+    rows.append([B("🔙 منوی اصلی", "m:custom:back", "danger")])
+    return await send(uid, f"📂 <b>{h(item.get('title', 'زیرمنو'))}</b>\nیک گزینه را انتخاب کنید:", IK(*rows))
 
 def ensure_user(frm, ref=None):
     k = str(frm["id"])
@@ -2122,6 +2166,8 @@ def adm_home():
         [B("🖼 جایگزین عکس منو", "a:ph:menu", "success"), B("🖼 جایگزین عکس پنل", "a:ph:panel", "success")],
         [B("📢 کانال‌های جوین اجباری", "a:fc", "primary")],
         [B("🎛 مدیریت دکمه‌های پنل", "a:pb", "primary")],
+        [B("🎨 ظاهر پنل سلف", "a:pa", "success")],
+        [B("🧩 سازنده منوی سفارشی", "a:cm", "success")],
         [B("💎 الماس", "a:dm", "primary"), B("🚫 بن / آنبن", "a:ban", "primary")],
         [B("🧩 مدیریت سلف‌ها", "a:sl:0", "primary")],
         [B("⚙️ تنظیمات", "a:st", "primary"), B("👥 ادمین‌ها", "a:ad", "primary")],
@@ -2132,6 +2178,23 @@ def adm_home():
 async def admin_home(uid):
     t, kb = adm_home()
     await send(uid, t, kb)
+
+def adm_panel_appearance():
+    title = h(str(CFG.get("panel_title", "✨ پنل سلف"))[:80])
+    desc = h(str(CFG.get("panel_description", ""))[:250])
+    return (
+        "🎨 <b>ظاهر پنل سلف</b>\n\n"
+        f"عنوان فعلی: {title}\n"
+        f"توضیحات فعلی: {desc or '—'}",
+        IK(
+            [B("✏️ تغییر عنوان", "a:pas:title", "primary")],
+            [B("📝 تغییر توضیحات", "a:pas:description", "primary")],
+            [B("👁 پیش‌نمایش", "a:papreview", "success")],
+            [B("♻️ بازنشانی متن‌ها", "a:pareset", "danger")],
+            [B("🔙 پنل مدیریت", "a:home", "primary")]
+        )
+    )
+
 
 def adm_pb():
     rows = [[B(("✅ " if CFG["panel"][k]["on"] else "🚫 ") + CFG["panel"][k]["t"], f"a:pbk:{k}", CFG["panel"][k]["s"])]
@@ -2147,9 +2210,47 @@ def adm_pbk(k):
         [B("🔙 لیست دکمه‌ها", "a:pb", "danger")])
 
 def adm_links():
-    rows = [[B(f"🗑 {l['text']}", f"a:pld:{i}", "danger")] for i, l in enumerate(CFG["links"])]
-    return "🔗 <b>دکمه‌های لینکی زیر پنل</b>\n" + ("" if rows else "— خالی —"), IK(
-        *rows, [B("➕ افزودن لینک", "a:pla", "success")], [B("🔙 لیست دکمه‌ها", "a:pb", "danger")])
+    rows = [
+        [B(f"✏️ {l['text'][:28]}", f"a:ple:{i}", "primary"),
+         B("🗑 حذف", f"a:pld:{i}", "danger")]
+        for i, l in enumerate(CFG["links"])
+    ]
+    return "🔗 <b>مدیریت لینک‌های زیر پنل</b>\nبرای ویرایش عنوان یا آدرس، روی عنوان بزنید.", IK(
+        *rows, [B("➕ افزودن لینک", "a:pla", "success")],
+        [B("🔙 لیست دکمه‌ها", "a:pb", "danger")])
+
+
+def adm_custom():
+    items = CFG.get("custom_buttons", [])
+    rows = []
+    for x in items:
+        state = "🟢" if x.get("on", True) else "🔴"
+        kind = {"menu":"📂", "url":"🔗", "text":"📝"}.get(x.get("type"), "🔘")
+        rows.append([B(f"{state} {kind} {x.get('title','دکمه')[:30]}",
+                       f"a:cmi:{x['id']}", "primary")])
+    rows += [
+        [B("➕ دکمه اصلی", "a:cma", "success")],
+        [B("🔙 پنل مدیریت", "a:home", "danger")]
+    ]
+    return "🧩 <b>سازنده منوی سفارشی</b>\nدکمه را انتخاب یا مورد جدید اضافه کنید.", IK(*rows)
+
+def adm_custom_item(cid):
+    x = custom_find(cid)
+    if not x:
+        return "دکمه پیدا نشد.", IK([B("🔙 برگشت", "a:cm", "danger")])
+    state = "فعال 🟢" if x.get("on", True) else "غیرفعال 🔴"
+    rows = [
+        [B("✏️ تغییر نام", f"a:cme:{cid}", "primary"),
+         B("🔄 فعال/غیرفعال", f"a:cmt:{cid}", "success")]
+    ]
+    if x.get("type") == "menu":
+        rows.append([B("📂 افزودن زیرمنو", f"a:cms:{cid}", "success")])
+    rows += [
+        [B("🗑 حذف", f"a:cmd:{cid}", "danger")],
+        [B("🔙 برگشت", "a:cm", "primary")]
+    ]
+    return (f"🧩 <b>{h(x.get('title','دکمه'))}</b>\nنوع: {h(x.get('type','menu'))}\nوضعیت: {state}",
+            IK(*rows))
 
 def adm_fc():
     rows = [[B(f"🗑 @{ch}", f"a:fcd:{i}", "danger")] for i, ch in enumerate(CFG["force_chans"])]
@@ -2267,6 +2368,41 @@ async def admin_cb(cb, uid, parts):
     if act in owner_only and not is_owner(uid):
         return await bot.call("answerCallbackQuery", callback_query_id=cb["id"], text="⛔ فقط مالک", show_alert=True)
     arg = parts[2] if len(parts) > 2 else ""
+
+    if act == "cm":
+        return await send(uid, *adm_custom())
+    if act == "cmi":
+        return await send(uid, *adm_custom_item(arg))
+    if act in ("cma", "cms"):
+        parent = ""
+        if act == "cms":
+            parent = arg
+            x = custom_find(parent)
+            if not x or x.get("type") != "menu":
+                return await send(uid, "ابتدا یک منوی اصلی بسازید.", adm_custom()[1])
+        STEP[uid] = {"n": "custom_add", "parent": parent}
+        return await send(uid, "عنوان و نوع را بفرستید:\nعنوان | menu یا url یا text | مقدار\nنمونه:\nخدمات | menu |\nسایت | url | https://example.com\nاطلاعیه | text | متن پیام")
+    if act == "cme":
+        x = custom_find(arg)
+        if not x:
+            return await send(uid, "دکمه پیدا نشد.", adm_custom()[1])
+        STEP[uid] = {"n": "custom_edit", "id": arg}
+        return await send(uid, "عنوان جدید را بفرستید:")
+    if act == "cmt":
+        x = custom_find(arg)
+        if x:
+            x["on"] = not x.get("on", True)
+            cfg_store.save()
+        return await send(uid, *adm_custom_item(arg))
+    if act == "cmd":
+        x = custom_find(arg)
+        if x:
+            if custom_children(arg):
+                return await send(uid, "اول زیرمنوهای این دکمه را حذف کنید.", *adm_custom_item(arg))
+            CFG["custom_buttons"].remove(x)
+            cfg_store.save()
+        return await send(uid, *adm_custom())
+
     if act == "ch":
         t, kb = challenge_page()
         return await edit(cb, t, kb)
@@ -2379,6 +2515,10 @@ async def admin_cb(cb, uid, parts):
     if act == "pla":
         STEP[uid] = {"n": "link_add"}
         return await edit(cb, "🔗 به این شکل بفرستید:\n<code>متن دکمه | https://example.com</code>", IK(BACK))
+    if act == "ple" and arg.isdigit() and int(arg) < len(CFG["links"]):
+        STEP[uid] = {"n": "link_edit", "i": int(arg)}
+        link = CFG["links"][int(arg)]
+        return await edit(cb, f"✏️ اطلاعات جدید لینک را بفرستید:\nعنوان فعلی: {h(link['text'])}\nآدرس فعلی: {h(link['url'])}\n\n<code>عنوان جدید | https://example.com</code>", IK(BACK))
     if act == "pld" and arg.isdigit() and int(arg) < len(CFG["links"]):
         CFG["links"].pop(int(arg))
         cfg_store.mark()
@@ -2418,6 +2558,31 @@ async def admin_cb(cb, uid, parts):
             await drop_self(i)
             return await edit(cb, "🗑 حذف شد", IK([B("🔙 لیست", "a:sl:0", "primary")]))
         return await edit(cb, *sd_page(arg))
+    if act == "pa":
+        return await edit(cb, *adm_panel_appearance())
+    if act == "pas" and arg in ("title", "description"):
+        STEP[uid] = {"n": "panel_appearance", "k": arg}
+        label = "عنوان پنل" if arg == "title" else "توضیحات پنل"
+        return await edit(cb, f"✍️ {label} جدید را ارسال کنید:", IK(
+            [B("🔙 بازگشت", "a:pa", "danger")]
+        ))
+    if act == "papreview":
+        title = h(str(CFG.get("panel_title", "✨ پنل سلف"))[:80])
+        desc = h(str(CFG.get("panel_description", ""))[:250])
+        preview = (
+            f"<b>{title}</b>\n"
+            f"{desc + chr(10) if desc else ''}"
+            "👤 نام کاربر نمونه\n"
+            "⏳ اشتراک: ۳۰ روز"
+        )
+        return await edit(cb, preview, IK(
+            [B("🎨 تنظیمات ظاهر", "a:pa", "primary")]
+        ))
+    if act == "pareset":
+        CFG["panel_title"] = "✨ پنل سلف"
+        CFG["panel_description"] = "به پنل مدیریت سلف NIRO خوش آمدید 🌟"
+        cfg_store.mark()
+        return await edit(cb, *adm_panel_appearance())
     if act == "st":
         return await edit(cb, *adm_settings())
     if act == "tg" and arg in ("force_join", "bot_on"):
@@ -2447,6 +2612,35 @@ async def admin_cb(cb, uid, parts):
 
 async def admin_step(uid, m, text, st):
     n = st["n"]
+    if n == "custom_add":
+        parts = [v.strip() for v in text.split("|", 2)]
+        if len(parts) < 2:
+            return await send(uid, "فرمت نادرست است. عنوان | menu یا url یا text | مقدار")
+        title = parts[0][:55]
+        kind = parts[1].lower()
+        value = parts[2] if len(parts) > 2 else ""
+        if not title or kind not in ("menu", "url", "text"):
+            return await send(uid, "عنوان یا نوع نامعتبر است.")
+        if kind == "url" and not re.match(r"^https?://\S+$", value):
+            return await send(uid, "لینک باید با https:// یا http:// شروع شود.")
+        if kind == "menu":
+            value = ""
+        item = {"id": str(int(time.time() * 1000))[-9:],
+                "parent": st.get("parent", ""), "title": title,
+                "type": kind, "value": value[:4000], "on": True}
+        CFG.setdefault("custom_buttons", []).append(item)
+        cfg_store.save()
+        STEP.pop(uid, None)
+        return await send(uid, "✅ دکمه ساخته شد.", *adm_custom())
+    if n == "custom_edit":
+        x = custom_find(st.get("id"))
+        if not x:
+            STEP.pop(uid, None)
+            return await send(uid, "دکمه پیدا نشد.", adm_custom()[1])
+        x["title"] = text.strip()[:55]
+        cfg_store.save()
+        STEP.pop(uid, None)
+        return await send(uid, "✅ عنوان تغییر کرد.", *adm_custom_item(x["id"]))
     if n == "ch_target":
         try:
             value = int(text)
@@ -2524,6 +2718,19 @@ async def admin_step(uid, m, text, st):
         cfg_store.mark()
         STEP.pop(uid, None)
         return await send(uid, *adm_links())
+    if n == "link_edit":
+        i = st.get("i", -1)
+        if not isinstance(i, int) or not (0 <= i < len(CFG["links"])):
+            STEP.pop(uid, None)
+            return await send(uid, "❌ لینک پیدا نشد.", *adm_links())
+        m2 = re.match(r"^(.{1,40}?)\s*\|\s*((?:https?|tg)://\S+)$", text)
+        if not m2:
+            return await send(uid, "❌ فرمت: <code>عنوان جدید | https://example.com</code>")
+        CFG["links"][i]["text"] = m2.group(1).strip()
+        CFG["links"][i]["url"] = m2.group(2).strip()
+        cfg_store.mark()
+        STEP.pop(uid, None)
+        return await send(uid, "✅ لینک با موفقیت ویرایش شد.", *adm_links())
     if n == "fc_add":
         ch = text.strip().lstrip("@")
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,}", ch):
@@ -2575,6 +2782,19 @@ async def admin_step(uid, m, text, st):
         selfs_store.mark()
         STEP.pop(uid, None)
         return await send(uid, *sd_page(st["k"]))
+    if n == "panel_appearance":
+        key = st["k"]
+        value = text.strip()
+        limit = 80 if key == "title" else 250
+        if not value:
+            return await send(uid, "❌ متن نمی‌تواند خالی باشد.")
+        if len(value) > limit:
+            return await send(uid, f"❌ حداکثر {limit} حرف مجاز است.")
+        field = "panel_title" if key == "title" else "panel_description"
+        CFG[field] = value
+        cfg_store.mark()
+        STEP.pop(uid, None)
+        return await send(uid, "✅ ذخیره شد.", *adm_panel_appearance())
     if n == "set":
         ok, msg = apply_setting(st["k"], text)
         if ok:
@@ -3392,6 +3612,11 @@ async def on_cb(cb):
             "group": act_group,
             "rep": act_rep,
         }
+
+        if len(parts) >= 3 and parts[1] == "custom":
+            await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
+            STEP.pop(uid, None)
+            return await custom_open(uid, parts[2])
 
         if len(parts) != 2:
             return await bot.call("answerCallbackQuery", callback_query_id=cb["id"])
