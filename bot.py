@@ -99,6 +99,7 @@ PANEL_DEFAULT = {
     "system":    {"t": "📊 سیستم و اطلاعات", "s": "success", "on": True},
     "fun":       {"t": "🎲 سرگرمی", "s": "primary", "on": True},
     "health":    {"t": "🛡 سلامت اکانت", "s": "primary", "on": True},
+    "security":  {"t": "🛡 امنیت پیشرفته", "s": "success", "on": True},
     "spam":      {"t": "📨 اسپم متن", "s": "success", "on": True},
 }
 DEFAULT_ENEMY = [
@@ -636,6 +637,12 @@ class SelfRunner:
         self.spam_task = None
         self.chat_spam_task = None
 
+        # NIRO_SECURITY_COMMANDS_V1
+        self.security_antispam = False
+        self.security_antibot = False
+        self.security_locked = False
+        self.security_seen = {}
+
     @property
     def cfg(self):
         return SC(self.uid)
@@ -647,6 +654,7 @@ class SelfRunner:
         c.add_handler(MessageHandler(self.h_in, filters.private & ~filters.me & ~filters.bot & ~filters.service), group=1)
         c.add_handler(MessageHandler(self.h_tag, filters.group & filters.mentioned & ~filters.me), group=2)
         c.add_handler(MessageHandler(self.h_join, filters.new_chat_members & filters.group), group=3)
+        c.add_handler(MessageHandler(self.h_bot_in, filters.private & filters.bot & ~filters.service), group=4)
         await c.start()
         self.me = await c.get_me()
         SELFS[str(self.uid)]["name"] = self.me.first_name or ""
@@ -807,6 +815,70 @@ class SelfRunner:
                  for a in r.authorizations[:8]]
         return f"🔐 {len(r.authorizations)} نشست فعال:\n" + "\n".join(lines)
 
+    # ---------- NIRO_SECURITY_COMMANDS_V1 ----------
+    def security_log(self, event):
+        try:
+            path = DATA / f"security_{self.uid}.jsonl"
+            row = {
+                "time": datetime.now(TZ).isoformat(timespec="seconds"),
+                "event": str(event)[:120]
+            }
+            with path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            if path.exists() and path.stat().st_size > 100_000:
+                lines = path.read_text("utf-8").splitlines()[-200:]
+                path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except Exception as e:
+            log.warning("security log failed: %s", e)
+
+    async def security_scan(self):
+        me = await self.client.get_me()
+        result = await self.client.invoke(rf.account.GetAuthorizations())
+        auths = result.authorizations
+        current = sum(1 for a in auths if a.current)
+        self.security_log("account_scan")
+        return (
+            "🛡 <b>گزارش بررسی امنیت NIRO</b>\n"
+            f"👤 حساب: {h(me.first_name or '—')}\n"
+            f"🆔 شناسه: <code>{me.id}</code>\n"
+            f"🔐 نشست‌های فعال: <b>{len(auths)}</b>\n"
+            f"📱 نشست فعلی: {current}\n\n"
+            "ℹ️ این بررسی فقط اطلاعات قابل مشاهده را می‌سنجد؛ "
+            "تضمین کشف تمام نفوذها نیست."
+        )
+
+    async def security_encrypt(self, password, plain):
+        if len(password) < 8 or len(plain) > 3000:
+            raise ValueError("رمز باید حداقل ۸ حرف و متن حداکثر ۳۰۰۰ حرف باشد")
+        salt, nonce = os.urandom(16), os.urandom(12)
+        key = Scrypt(salt=salt, length=32, n=2**14, r=8, p=1).derive(password.encode())
+        encrypted = AESGCM(key).encrypt(nonce, plain.encode(), b"NIRO-TEXT-V1")
+        return "NIRO1:" + ":".join(x.hex() for x in (salt, nonce, encrypted))
+
+    async def security_decrypt(self, password, payload):
+        parts = payload.strip().split(":")
+        if len(parts) != 4 or parts[0] != "NIRO1":
+            raise ValueError("فرمت رمزگذاری معتبر نیست")
+        salt, nonce, encrypted = (bytes.fromhex(x) for x in parts[1:])
+        key = Scrypt(salt=salt, length=32, n=2**14, r=8, p=1).derive(password.encode())
+        plain = AESGCM(key).decrypt(nonce, encrypted, b"NIRO-TEXT-V1")
+        return plain.decode("utf-8")
+
+    async def h_bot_in(self, c, m):
+        if not self.security_antibot or not m.from_user:
+            return
+        self.security_log("private_bot_message")
+        try:
+            await self.client.send_message(
+                "me",
+                "🤖 <b>پیام از یک ربات دریافت شد</b>\n"
+                f"نام: {h(m.from_user.first_name or '—')}\n"
+                f"شناسه: <code>{m.from_user.id}</code>\n"
+                "هیچ مسدودسازی خودکاری انجام نشد."
+            )
+        except Exception:
+            pass
+
     # ---------- outgoing ----------
     async def h_out(self, c, m):
         if m.via_bot or not m.text or m.text in self.sent:
@@ -858,6 +930,95 @@ class SelfRunner:
             return
         name, arg = parts[0].lower(), (parts[1] if len(parts) > 1 else "")
         c = self.cfg
+
+        # NIRO_SECURITY_COMMANDS_V1
+        if name in ("scan", "antihack"):
+            try:
+                return await self.done(m, await self.security_scan())
+            except Exception as e:
+                log.warning("security scan failed: %s", e)
+                return await self.done(m, "❌ بررسی امنیتی انجام نشد")
+
+        if name in ("session", "sessions"):
+            try:
+                self.security_log("sessions_viewed")
+                return await self.done(m, await self.sessions())
+            except Exception:
+                return await self.done(m, "❌ دریافت نشست‌ها ناموفق بود")
+
+        if name == "antispam":
+            self.security_antispam = not self.security_antispam
+            self.security_log("antispam_" + ("on" if self.security_antispam else "off"))
+            return await self.done(m, "🛡 پایش ضداسپم: " + ("فعال شد" if self.security_antispam else "خاموش شد"))
+
+        if name == "antibot":
+            self.security_antibot = not self.security_antibot
+            self.security_log("antibot_" + ("on" if self.security_antibot else "off"))
+            return await self.done(m, "🤖 پایش ربات‌ها: " + ("فعال شد" if self.security_antibot else "خاموش شد"))
+
+        if name == "lock":
+            self.security_locked = True
+            self.security_log("automation_lock")
+            return await self.done(m, "🔒 قابلیت‌های خودکار ورودی قفل شدند؛ دستورهای کنترلی همچنان فعال‌اند.")
+
+        if name == "unlock":
+            self.security_locked = False
+            self.security_log("automation_unlock")
+            return await self.done(m, "🔓 قابلیت‌های خودکار ورودی دوباره فعال شدند.")
+
+        if name == "ipinfo":
+            try:
+                timeout = aiohttp.ClientTimeout(total=8)
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.get("https://api.ipify.org") as resp:
+                        ip = (await resp.text()).strip()
+                self.security_log("server_public_ip_checked")
+                return await self.done(
+                    m, "🌐 <b>IP عمومی سرور میزبان</b>\n"
+                    f"<code>{h(ip[:80])}</code>\n"
+                    "این IP سرور Railway است، نه IP حساب تلگرام شما."
+                )
+            except Exception:
+                return await self.done(m, "❌ دریافت IP سرور ناموفق بود")
+
+        if name == "password":
+            value = arg.strip()
+            if not value:
+                return await self.done(m, "نمونه: <code>.password Test-Only-2026!</code>\nرمز واقعی تلگرام را ارسال نکنید.")
+            score = sum([
+                len(value) >= 12,
+                bool(re.search(r"[a-z]", value)),
+                bool(re.search(r"[A-Z]", value)),
+                bool(re.search(r"\d", value)),
+                bool(re.search(r"[^A-Za-z0-9]", value))
+            ])
+            level = "ضعیف" if score <= 2 else ("متوسط" if score <= 3 else "قوی")
+            return await self.done(m, f"🔐 قدرت عبارت آزمایشی: <b>{level}</b>\nامتیاز: {score}/5\nاین عبارت ذخیره نمی‌شود.")
+
+        if name in ("encrypt", "decrypt"):
+            try:
+                password, value = arg.split("|", 1)
+                password, value = password.strip(), value.strip()
+                if not password or not value:
+                    raise ValueError("رمز و متن لازم است")
+                if name == "encrypt":
+                    result = await self.security_encrypt(password, value)
+                    self.security_log("text_encrypted")
+                    return await self.done(m, "🔒 <b>متن رمزگذاری شد</b>\n<code>" + h(result) + "</code>")
+                result = await self.security_decrypt(password, value)
+                self.security_log("text_decrypted")
+                return await self.done(m, "🔓 <b>متن رمزگشایی شد</b>\n" + h(result))
+            except Exception:
+                return await self.done(m, "❌ رمز یا فرمت اشتباه است.\nنمونه: <code>.encrypt رمزآزمایشی | متن</code>")
+
+        if name == "logs":
+            try:
+                path = DATA / f"security_{self.uid}.jsonl"
+                lines = path.read_text("utf-8").splitlines()[-10:] if path.exists() else []
+                return await self.done(m, "📋 <b>آخرین گزارش‌های امنیتی</b>\n" + ("\n".join(h(x) for x in lines) if lines else "گزارشی ثبت نشده است"))
+            except Exception:
+                return await self.done(m, "❌ خواندن گزارش‌ها ناموفق بود")
+
         if name == "photoe":
             if m.chat.type != ChatType.PRIVATE or m.chat.id == self.me.id:
                 return await self.done(m, "❌ فقط در پی‌وی شخصی قابل استفاده است")
@@ -949,6 +1110,23 @@ class SelfRunner:
             return
         cfg, uid = self.cfg, m.from_user.id
         key = str(uid)
+
+        # Defensive duplicate-message observation only; no automatic deletion.
+        if self.security_antispam:
+            body = (m.text or m.caption or "").strip()
+            if body:
+                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                previous = self.security_seen.get((uid, digest), 0)
+                current = time.time()
+                self.security_seen[(uid, digest)] = current
+                if current - previous < 20:
+                    self.security_log("repeated_private_message_observed")
+                if len(self.security_seen) > 500:
+                    self.security_seen.clear()
+
+        if self.security_locked:
+            return
+
         if key in cfg["mute"]:
             return await self.guard(m.delete())
         if cfg["typing"]:
@@ -1109,6 +1287,27 @@ def render(uid, route, note=""):
         t = (f"📊 <b>سیستم و اطلاعات</b>\n🕒 آپ‌تایم: {up // 3600}h {up % 3600 // 60}m\n"
              f"🤖 ربات: @{BOT['username']}\n⏳ اشتراک: {fmt_remaining(meta['expire'])}")
         rows = [[B("🔄 بروزرسانی", "p:x:sys:c:system", "success")]]
+    elif key == "security":
+        antispam = bool(r and r.security_antispam)
+        antibot = bool(r and r.security_antibot)
+        locked = bool(r and r.security_locked)
+        t = (
+            "🛡 <b>مرکز امنیت پیشرفته NIRO</b>\n"
+            "کنترل‌های امنیتی حساب و پایش پیام‌های ورودی\n\n"
+            f"🔁 ضداسپم: {'🟢 فعال' if antispam else '⚪ خاموش'}\n"
+            f"🤖 ضدربات: {'🟢 فعال' if antibot else '⚪ خاموش'}\n"
+            f"🔒 قفل خودکارها: {'🔴 فعال' if locked else '⚪ خاموش'}"
+        )
+        rows = [
+            [B("🔍 اسکن امنیتی", "p:x:secscan:c:security", "success"),
+             B("🔐 نشست‌ها", "p:x:secsessions:c:security", "primary")],
+            [B("🛡 ضداسپم", "p:x:secspam:c:security", "success" if antispam else "primary"),
+             B("🤖 ضدربات", "p:x:secbot:c:security", "success" if antibot else "primary")],
+            [B("🔒 قفل خودکارها", "p:x:seclock:c:security", "danger"),
+             B("🔓 بازکردن قفل", "p:x:secunlock:c:security", "success")],
+            [B("🌐 IP سرور", "p:x:secip:c:security", "primary"),
+             B("📋 گزارش‌ها", "p:x:seclogs:c:security", "primary")]
+        ]
     elif key == "health":
         t = "🛡 <b>سلامت اکانت</b>\nبررسی ریپورت و نشست‌های فعال اکانت"
         rows = [[B("🔍 بررسی ریپورت (SpamBot)", "p:x:health:c:health", "primary")],
@@ -1209,6 +1408,38 @@ async def panel_action(uid, inline_id, data):
                 c["enemy_texts"] = []
             elif act == "sys":
                 pass
+            elif act == "secscan":
+                return await r.security_scan(), route
+            elif act == "secsessions":
+                r.security_log("sessions_viewed")
+                return await r.sessions(), route
+            elif act == "secspam":
+                r.security_antispam = not r.security_antispam
+                r.security_log("antispam_" + ("on" if r.security_antispam else "off"))
+            elif act == "secbot":
+                r.security_antibot = not r.security_antibot
+                r.security_log("antibot_" + ("on" if r.security_antibot else "off"))
+            elif act == "seclock":
+                r.security_locked = True
+                r.security_log("automation_lock")
+            elif act == "secunlock":
+                r.security_locked = False
+                r.security_log("automation_unlock")
+            elif act == "seclogs":
+                path = DATA / f"security_{uid}.jsonl"
+                lines = path.read_text("utf-8").splitlines()[-8:] if path.exists() else []
+                return ("📋 <b>گزارش امنیتی</b>\n" +
+                        ("\n".join(h(x) for x in lines) if lines else "گزارشی ثبت نشده است")), route
+            elif act == "secip":
+                try:
+                    timeout = aiohttp.ClientTimeout(total=8)
+                    async with aiohttp.ClientSession(timeout=timeout) as session:
+                        async with session.get("https://api.ipify.org") as resp:
+                            ip = (await resp.text()).strip()
+                    r.security_log("server_public_ip_checked")
+                    return "🌐 <b>IP عمومی سرور</b>\n<code>" + h(ip[:80]) + "</code>\nاین IP سرور میزبان است، نه IP حساب تلگرام.", route
+                except Exception:
+                    return "❌ دریافت IP سرور ناموفق بود", route
             elif act == "health":
                 return await r.spambot(), route
             elif act == "sessions":
